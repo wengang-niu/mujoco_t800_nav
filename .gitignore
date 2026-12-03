@@ -1,0 +1,36 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# MuJoCo 运行日志
+MUJOCO_LOG.TXT
+
+# 编辑器/IDE
+.vscode/
+.idea/
+*.swp
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# try/ VLN 教程的生成物（数据/权重/图，几 GB，不进库）
+try/**/data*/
+try/**/output/
+try/**/out/
+
+# vln/ 生成数据（frames/samples/stats/preview，可重新生成）
+vln/**/out_*/
+# 训练 checkpoint：默认全排除，只保留最优可用 ckpt（Git LFS 管理）
+vln/**/runs/**
+!vln/**/runs/dagger_v2/
+vln/**/runs/dagger_v2/**
+!vln/**/runs/dagger_v2/model.pt
+
+# vln/ 闭环与 DAgger 生成物（视频、可视化、采集数据，可重新生成）
+vln/**/dagger_data*/
+vln/**/eval_videos/
+vln/**/viz_success/

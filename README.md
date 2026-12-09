@@ -19,6 +19,29 @@
 
 ![episode 样例](doc/vln_episode.png)
 
+## 评测视频（16 集全）
+
+闭环评测逐集录屏 GIF（开始 → 行进 → 结束）：顶部文字为指令与当前 mode（move/search/stop），
+蓝圈 1–5 为模型预测的路点，红十字为起点。原始 mp4 见 [vln/ch4/eval_videos/](vln/ch4/eval_videos/)。
+
+**成功案例（14/16，终点误差 0.41~0.77m）**：
+
+| | |
+|---|---|
+| **ep00** OK · 0.54m<br>![ep00](doc/eval_gifs/ep00_OK_0.54m.gif) | **ep02** OK · 0.53m<br>![ep02](doc/eval_gifs/ep02_OK_0.53m.gif) |
+| **ep03** OK · 0.66m<br>![ep03](doc/eval_gifs/ep03_OK_0.66m.gif) | **ep04** OK · 0.72m<br>![ep04](doc/eval_gifs/ep04_OK_0.72m.gif) |
+| **ep06** OK · 0.49m<br>![ep06](doc/eval_gifs/ep06_OK_0.49m.gif) | **ep07** OK · 0.77m<br>![ep07](doc/eval_gifs/ep07_OK_0.77m.gif) |
+| **ep08** OK · 0.62m<br>![ep08](doc/eval_gifs/ep08_OK_0.62m.gif) | **ep09** OK · 0.58m<br>![ep09](doc/eval_gifs/ep09_OK_0.58m.gif) |
+| **ep10** OK · 0.74m<br>![ep10](doc/eval_gifs/ep10_OK_0.74m.gif) | **ep11** OK · 0.41m<br>![ep11](doc/eval_gifs/ep11_OK_0.41m.gif) |
+| **ep12** OK · 0.60m<br>![ep12](doc/eval_gifs/ep12_OK_0.60m.gif) | **ep13** OK · 0.67m<br>![ep13](doc/eval_gifs/ep13_OK_0.67m.gif) |
+| **ep14** OK · 0.67m<br>![ep14](doc/eval_gifs/ep14_OK_0.67m.gif) | **ep15** OK · 0.49m<br>![ep15](doc/eval_gifs/ep15_OK_0.49m.gif) |
+
+**失败案例（2/16）**：
+
+| | |
+|---|---|
+| **ep01** FAIL · 3.12m<br>路点走偏，停在 3m 外<br>![ep01](doc/eval_gifs/ep01_FAIL_3.12m.gif) | **ep05** FAIL · 12.46m<br>远目标像素太少，卡在 search<br>![ep05](doc/eval_gifs/ep05_FAIL_12.46m.gif) |
+
 ## 系统架构（推理链路）
 
 ![VLN 推理链路](doc/vln_pipeline.png)

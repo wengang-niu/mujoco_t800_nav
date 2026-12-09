@@ -39,6 +39,9 @@ ch4/
 
 成功案例终点误差 median **0.40m**。
 
+逐集录屏 GIF（16 集全，开始→行进→结束）见 [eval_videos/](eval_videos/) 与根 README「评测视频」一节
+（GIF 资产在 [doc/eval_gifs/](../../doc/eval_gifs/)）。
+
 ## 剩余问题（DAgger 目标）
 
 1. **远目标**（>6m，目标几像素，模型判 search 卡住）。

@@ -3,7 +3,7 @@
 每帧叠加：指令、mode（move/search/stop）、goal 十字（模型预测像素）、waypoint 投影（蓝点+编号）。
 输出：out_dir/epXX.mp4（每 episode 一个），文件名带成功/失败。
 
-运行：python source/record_eval_video.py --ckpt model/vlm/dagger/model.pt --out_dir data/eval_videos
+运行：python source/viz/record_eval_video.py --ckpt model/vlm/dagger/model.pt --out_dir data/eval_videos
 """
 from __future__ import annotations
 
@@ -14,12 +14,15 @@ import numpy as np
 import cv2
 from PIL import Image, ImageDraw, ImageFont
 
-from nav_walker import NavWalker
-from gen_data import sample_episode, rel_to_world, WAYPOINT_LOOKAHEAD, COLORS
-from planner import GridPlanner
-from vlm_policy import load_policy, predict
-from dataset import MODE_COLORS
-from paths import FONT_PATH, DATA_DIR
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))   # 入口在子包：source/ 上 sys.path，供包 import
+
+from deploy.nav_walker import NavWalker
+from data_gen.gen_data import sample_episode, rel_to_world, WAYPOINT_LOOKAHEAD, COLORS
+from data_gen.planner import GridPlanner
+from sft.vlm_policy import load_policy, predict
+from sft.dataset import MODE_COLORS
+from common.paths import FONT_PATH, DATA_DIR
 
 RENDER_EVERY = 3        # 每 3 物理步渲 1 帧
 FPS = 30

@@ -10,7 +10,7 @@ import torch
 from PIL import Image
 from transformers import AutoProcessor
 
-from train import build_model, MODEL_PATH
+from sft.train import build_model, MODEL_PATH
 
 
 def load_policy(ckpt, device="cuda"):

@@ -1,6 +1,6 @@
 """可视化：跑一个成功 episode（目标距离 ≤6m），画俯视轨迹图 + 关键帧。
 
-运行：python source/visualize.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out data/viz_success
+运行：python source/viz/visualize.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out data/viz_success
 """
 from __future__ import annotations
 
@@ -17,11 +17,14 @@ fm.fontManager.addfont("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
 plt.rcParams["font.family"] = "Noto Sans CJK SC"
 plt.rcParams["axes.unicode_minus"] = False
 
-from nav_walker import NavWalker
-from gen_data import sample_episode, COLORS
-from planner import GridPlanner
-from vlm_policy import load_policy, predict
-from paths import DATA_DIR
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))   # 入口在子包：source/ 上 sys.path，供包 import
+
+from deploy.nav_walker import NavWalker
+from data_gen.gen_data import sample_episode, COLORS
+from data_gen.planner import GridPlanner
+from sft.vlm_policy import load_policy, predict
+from common.paths import DATA_DIR
 
 
 def main():

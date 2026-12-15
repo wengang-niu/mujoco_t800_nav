@@ -6,7 +6,7 @@
   stats.json       采样统计（可见/搜索 episode 占比、mode 占比、拒绝/A* 失败等）
   preview/         抽样可视化（见 preview.py）
 
-运行：python source/gen_data.py --n_episodes 50 --out_dir data/out_smoke
+运行：python source/data_gen/gen_data.py --n_episodes 50 --out_dir data/out_smoke
 
 本文件同时是**常量与几何/打标共享函数的唯一权威**：WAYPOINT_LOOKAHEAD / rel_se2 / rel_to_world /
 plan_to_nodes / waypoints_from_nodes / label_state / sample_episode 均从此处导入（ch4/ch5/DAgger 同口径）。
@@ -19,9 +19,12 @@ import pathlib
 import time
 import numpy as np
 
-from vln_env import NavEnv, SHAPES, COLORS, SHAPE_CN, SHAPE_RADIUS
-from planner import GridPlanner, resample_path
-from paths import DATA_DIR
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))   # 入口在子包：source/ 上 sys.path，供包 import
+
+from data_gen.vln_env import NavEnv, SHAPES, COLORS, SHAPE_CN, SHAPE_RADIUS
+from data_gen.planner import GridPlanner, resample_path
+from common.paths import DATA_DIR
 
 # ---- 采样常量 ----
 OBJ_OBJ_MIN = 2.0        # 物体-物体最小间距（米）

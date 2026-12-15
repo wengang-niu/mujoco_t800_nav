@@ -12,7 +12,7 @@ import torch
 from torch.utils.data import Dataset
 from PIL import Image
 
-from gen_data import WAYPOINT_LOOKAHEAD
+from data_gen.gen_data import WAYPOINT_LOOKAHEAD
 
 MODE2ID = {"move": 0, "search": 1, "stop": 2}
 ID2MODE = {v: k for k, v in MODE2ID.items()}

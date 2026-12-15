@@ -34,9 +34,9 @@
   pip install -r requirements.txt        # 版本已按实测锁定；torch 需 CUDA 索引安装（见文件头注释）
   ```
 - Qwen3-VL 基座权重：位于 `model/Qwen3-VL-4B-Instruct`（符号链接 → 本机 `/home/root123/models/Qwen3-VL-4B-Instruct`，8.3G）。
-  放在别处时用环境变量覆盖：`export VLN_MODEL_PATH=/path/to/Qwen3-VL-4B-Instruct`（`source/paths.py` 读取）。
+  放在别处时用环境变量覆盖：`export VLN_MODEL_PATH=/path/to/Qwen3-VL-4B-Instruct`（`source/common/paths.py` 读取）。
 - 中文字体：可视化依赖 Noto Sans CJK（`/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc`），
-  代码中已做缺字体的 try/except 回退（`source/paths.py` 的 `FONT_PATH`）。
+  代码中已做缺字体的 try/except 回退（`source/common/paths.py` 的 `FONT_PATH`）。
 - 关键权重位置：
 
   | 文件 | 大小 | 用途 |
@@ -81,25 +81,26 @@
 
 | 文件 | 环节 | 说明 |
 |---|---|---|
-| `paths.py` | 全局路径 | 所有路径常量唯一来源（场景/权重/字体/数据目录） |
-| `config.py` `walker.py` `policy.py` | 行走底座 | 读 `mujoco/t800.yaml`；Walker 把「观测→MNN 策略→PD→mj_step」串成一步 |
-| `vln_env.py` | 场景封装 | 瞬移渲染 NavEnv：加载 nav 场景、摆物体、相机投影、可见性判据 |
-| `planner.py` | 规划 | 0.1m 占据网格（膨胀 0.5m）+ 8 连通 A* + 弧长重采样 |
-| `gen_data.py` | 数据工厂 | 随机场景 + 拒绝采样 + A* 可达性 + 3 帧渲染 + 标签（samples.jsonl） |
-| `preview.py` | 抽检可视化 | 重构场景重渲染，图上叠加标注 + 右侧信息面板，输出 PNG+index.html |
-| `model.py` | 模型定义 | Qwen3-VL（冻结视觉+LoRA LLM）+ 2 层 MLP trunk + goal/waypoint/mode 三头 |
-| `dataset.py` | 数据加载 | samples.jsonl → 模型输入与标签；按 episode 划分防泄漏 |
-| `train.py` | SFT 训练 | cosine lr + 路点加权 + 逐样本归一化；热启动 `--resume` |
-| `eval_offline.py` | 离线评测 | goal 像素误差 / mode 准确率 / waypoint 米制误差 |
-| `vlm_policy.py` | 推理共享 | 模型加载 + 单样本预测（闭环/可视化/采集共用的唯一实现） |
-| `nav_walker.py` | 物理机器人 | NavWalker：Walker 物理步进 + 物体摆放 + 头相机 + 摔倒兜底 |
-| `controller.py` | 低层控制 | waypoint+mode → 速度指令 `[vx,vy,yaw_rate]`（纯函数） |
-| `closed_loop.py` | 闭环评测 | 真走 rollout + SR 统计 |
-| `expert.py` | 专家打标 | 当前位姿 + 场景 → A* 算 waypoint/mode/goal（DAgger 的「教练」） |
-| `collect.py` | DAgger 采集 | 跑当前策略闭环、每决策点存帧+专家标签；`--expert` 切换规则基线采集 |
-| `dagger.py` | DAgger 回灌 | 合并 dagger 样本到基础数据 → 调 `train.py` 重训 |
-| `record_eval_video.py` `record_video.py` `visualize.py` `watch_demo.py` | 可视化 | 第一视角标注视频 / 俯视视频 / 轨迹图+关键帧 / viewer 实时观看 |
-| `make_figs.py` | 绘图 | 生成 `doc/images/` 下的算法数据流图 |
+| `common/paths.py` | 全局路径 | 所有路径常量唯一来源（场景/权重/字体/数据目录） |
+| `common/config.py` | 机器人配置 | 读 `mujoco/t800.yaml` → Config |
+| `data_gen/gen_data.py` | 数据工厂 | 随机场景 + 拒绝采样 + A* 可达性 + 3 帧渲染 + 标签（samples.jsonl） |
+| `data_gen/vln_env.py` | 场景封装 | 瞬移渲染 NavEnv：加载 nav 场景、摆物体、相机投影、可见性判据 |
+| `data_gen/planner.py` | 规划 | 0.1m 占据网格（膨胀 0.5m）+ 8 连通 A* + 弧长重采样 |
+| `data_gen/preview.py` | 抽检可视化 | 重构场景重渲染，图上叠加标注 + 右侧信息面板，输出 PNG+index.html |
+| `sft/model.py` | 模型定义 | Qwen3-VL（冻结视觉+LoRA LLM）+ 2 层 MLP trunk + goal/waypoint/mode 三头 |
+| `sft/dataset.py` | 数据加载 | samples.jsonl → 模型输入与标签；按 episode 划分防泄漏 |
+| `sft/train.py` | SFT 训练 | cosine lr + 路点加权 + 逐样本归一化；热启动 `--resume` |
+| `sft/eval_offline.py` | 离线评测 | goal 像素误差 / mode 准确率 / waypoint 米制误差 |
+| `sft/vlm_policy.py` | 推理共享 | 模型加载 + 单样本预测（闭环/可视化/采集共用的唯一实现） |
+| `deploy/nav_walker.py` | 物理机器人 | NavWalker：Walker 物理步进 + 物体摆放 + 头相机 + 摔倒兜底 |
+| `deploy/walker.py` `deploy/policy.py` | 行走底座 | Walker 把「观测→MNN 策略→PD→mj_step」串成一步 |
+| `deploy/controller.py` | 低层控制 | waypoint+mode → 速度指令 `[vx,vy,yaw_rate]`（纯函数） |
+| `deploy/closed_loop.py` | 闭环评测 | 真走 rollout + SR 统计 |
+| `dagger/expert.py` | 专家打标 | 当前位姿 + 场景 → A* 算 waypoint/mode/goal（DAgger 的「教练」） |
+| `dagger/collect.py` | DAgger 采集 | 跑当前策略闭环、每决策点存帧+专家标签；`--expert` 切换规则基线采集 |
+| `dagger/dagger.py` | DAgger 回灌 | 合并 dagger 样本到基础数据 → 调 `train.py` 重训 |
+| `viz/record_eval_video.py` `viz/record_video.py` `viz/visualize.py` `viz/watch_demo.py` | 可视化 | 第一视角标注视频 / 俯视视频 / 轨迹图+关键帧 / viewer 实时观看 |
+| `viz/make_figs.py` | 绘图 | 生成 `doc/images/` 下的算法数据流图 |
 
 ---
 
@@ -158,15 +159,15 @@
 
 ## 3. 数据生成（A* 专家标签）
 
-代码：`source/gen_data.py`（主入口）、`source/planner.py`（A*）、`source/vln_env.py`（瞬移渲染）、`source/preview.py`（抽检）。
+代码：`source/data_gen/gen_data.py`（主入口）、`source/data_gen/planner.py`（A*）、`source/data_gen/vln_env.py`（瞬移渲染）、`source/data_gen/preview.py`（抽检）。
 
 ### 3.1 运行
 
 ```bash
 conda activate t800
-python source/gen_data.py --n_episodes 40 --out_dir data/out_smoke --seed 1   # 冒烟
-python source/gen_data.py --target_samples 50000 --out_dir data/out_50k       # 全量（约 40 ep/s）
-python source/preview.py --out_dir data/out_smoke --n_samples 200             # 200 张抽检图 + index.html
+python source/data_gen/gen_data.py --n_episodes 40 --out_dir data/out_smoke --seed 1   # 冒烟
+python source/data_gen/gen_data.py --target_samples 50000 --out_dir data/out_50k       # 全量（约 40 ep/s）
+python source/data_gen/preview.py --out_dir data/out_smoke --n_samples 200             # 200 张抽检图 + index.html
 ```
 
 ### 3.2 流程（gen_data.py 的 main → gen_episode）
@@ -219,7 +220,7 @@ goal 重投影误差 max 1.0px；随机抽 60 个有效 goal 色相匹配命中 
 
 ## 4. SFT 训练（Qwen3-VL + LoRA）
 
-代码：`source/model.py`、`source/dataset.py`、`source/train.py`、`source/eval_offline.py`。
+代码：`source/sft/model.py`、`source/sft/dataset.py`、`source/sft/train.py`、`source/sft/eval_offline.py`。
 
 ### 4.1 架构
 
@@ -235,10 +236,10 @@ goal 重投影误差 max 1.0px；随机抽 60 个有效 goal 色相匹配命中 
 ### 4.2 运行
 
 ```bash
-python source/train.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
+python source/sft/train.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
     --out data/runs/v2 --batch_size 8 --epochs 1
 # 离线评测（test 集）
-python source/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
+python source/sft/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
     --ckpt model/vlm/sft_v3/ckpt_step1000.pt --split test --n 500
 ```
 
@@ -286,8 +287,8 @@ v3 训练曲线（val，每 500 步）：
 
 ## 5. 闭环控制与评测
 
-代码：`source/nav_walker.py`、`source/controller.py`、`source/closed_loop.py`、
-`source/record_eval_video.py`、`source/record_video.py`、`source/visualize.py`、`source/watch_demo.py`。
+代码：`source/deploy/nav_walker.py`、`source/deploy/controller.py`、`source/deploy/closed_loop.py`、
+`source/viz/record_eval_video.py`、`source/viz/record_video.py`、`source/viz/visualize.py`、`source/viz/watch_demo.py`。
 
 ### 5.1 NavWalker（`nav_walker.py`）
 
@@ -311,9 +312,9 @@ v3 训练曲线（val，每 500 步）：
 成功 = 最后决策是 stop 且终点距目标 ≤1m 且无碰撞（撞墙按 |x|>7.8 或 |y|>5.8 简化判）。
 
 ```bash
-python source/closed_loop.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --n_episodes 16   # SFT
-python source/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16           # DAgger
-python source/closed_loop.py --ckpt ... --max_target_dist 6                             # 近目标对照
+python source/deploy/closed_loop.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --n_episodes 16   # SFT
+python source/deploy/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16           # DAgger
+python source/deploy/closed_loop.py --ckpt ... --max_target_dist 6                             # 近目标对照
 ```
 
 ### 5.4 结果（修复物体坠落 bug 后）
@@ -323,7 +324,7 @@ python source/closed_loop.py --ckpt ... --max_target_dist 6                     
 | 近目标（≤6m） | **90%**（9/10） | 超过 80% 目标 |
 | 所有目标（随机距离） | 62.5% | 被远目标拖累 |
 
-成功案例终点误差 median **0.40m**。16 集逐集第一视角标注视频：`python source/record_eval_video.py --ckpt ...`
+成功案例终点误差 median **0.40m**。16 集逐集第一视角标注视频：`python source/viz/record_eval_video.py --ckpt ...`
 （输出 `data/eval_videos/`；动画版见 `doc/eval_gifs/`）。
 
 ### 5.5 关键 bug（已修复）：物体坠落
@@ -339,7 +340,7 @@ z≈-75，**整个物体坠到地板下 → 目标永远不可见 → 模型全�
 
 ## 6. DAgger：一个环节、两轮迭代
 
-代码：`source/expert.py`（专家打标）、`source/collect.py`（采集，`--expert` 切规则基线）、`source/dagger.py`（合并+回灌）。
+代码：`source/dagger/expert.py`（专家打标）、`source/dagger/collect.py`（采集，`--expert` 切规则基线）、`source/dagger/dagger.py`（合并+回灌）。
 
 ### 6.1 为什么需要 DAgger
 
@@ -361,13 +362,13 @@ DAgger 让**当前策略闭环跑、专家对策略实际访问到的状态打�
 
 ```bash
 # 1. 采集（用当前最优 ckpt；split 标 train）
-python source/collect.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt \
+python source/dagger/collect.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt \
     --out_dir data/dagger_data --n_episodes 30
 # 2. 合并 + 热启动重训（merge 会把 dagger 帧拷进 base、样本累计追加到 samples_dagger.jsonl）
-python source/dagger.py --base data/out_50k --dagger data/dagger_data \
+python source/dagger/dagger.py --base data/out_50k --dagger data/dagger_data \
     --out data/runs/dagger --resume model/vlm/sft_v3/ckpt_step1000.pt --max_steps 2000
 # 3. 闭环评测
-python source/closed_loop.py --ckpt data/runs/dagger/model.pt --n_episodes 16
+python source/deploy/closed_loop.py --ckpt data/runs/dagger/model.pt --n_episodes 16
 # 4. 用新 ckpt 回到第 1 步（下一轮）
 ```
 
@@ -540,25 +541,25 @@ PDF 原文核实见 `doc/papers/`。
 ```bash
 conda activate t800
 # 数据：冒烟 / 全量 / 抽检
-python source/gen_data.py --n_episodes 40 --out_dir data/out_smoke --seed 1
-python source/gen_data.py --target_samples 50000 --out_dir data/out_50k
-python source/preview.py --out_dir data/out_smoke --n_samples 200
+python source/data_gen/gen_data.py --n_episodes 40 --out_dir data/out_smoke --seed 1
+python source/data_gen/gen_data.py --target_samples 50000 --out_dir data/out_50k
+python source/data_gen/preview.py --out_dir data/out_smoke --n_samples 200
 # 训练 / 离线评测
-python source/train.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
+python source/sft/train.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
     --out data/runs/v2 --batch_size 8 --epochs 1
-python source/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
+python source/sft/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
     --ckpt model/vlm/sft_v3/ckpt_step1000.pt --split test --n 500
 # 闭环评测
-python source/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16
+python source/deploy/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16
 # DAgger 一轮：采集 → 合并重训 → 评测（循环）
-python source/collect.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out_dir data/dagger_data --n_episodes 30
-python source/dagger.py --base data/out_50k --dagger data/dagger_data --out data/runs/dagger \
+python source/dagger/collect.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out_dir data/dagger_data --n_episodes 30
+python source/dagger/dagger.py --base data/out_50k --dagger data/dagger_data --out data/runs/dagger \
     --resume model/vlm/sft_v3/ckpt_step1000.pt --max_steps 2000
 # 可视化
-python source/record_eval_video.py --ckpt model/vlm/dagger/model.pt        # 16 集第一视角标注视频
-python source/visualize.py --ckpt model/vlm/dagger/model.pt                # 成功案例轨迹图+关键帧
-python source/record_video.py --ckpt model/vlm/dagger/model.pt             # 俯视 mp4
-python source/watch_demo.py --ckpt model/vlm/dagger/model.pt               # viewer 实时看（需显示器）
+python source/viz/record_eval_video.py --ckpt model/vlm/dagger/model.pt        # 16 集第一视角标注视频
+python source/viz/visualize.py --ckpt model/vlm/dagger/model.pt                # 成功案例轨迹图+关键帧
+python source/viz/record_video.py --ckpt model/vlm/dagger/model.pt             # 俯视 mp4
+python source/viz/watch_demo.py --ckpt model/vlm/dagger/model.pt               # viewer 实时看（需显示器）
 ```
 
 ### 9.3 常见坑 / FAQ
@@ -571,6 +572,6 @@ python source/watch_demo.py --ckpt model/vlm/dagger/model.pt               # vie
 - **Q：waypoint val 曲线先降后升？** 那是过拟合专家轨迹（train/val gap 拉大），按 val 最低点选 ckpt 即可。
 - **Q：远目标（12m+）失败怎么办？** 已知边界，可选方向：① 放宽可见性阈值让远目标算「可见」（多训 move）；
   ② 增远目标样本；③ 控制器加「先朝目标方向靠近再精调」；④ 上 frontier/语义探索。DAgger 治不了这个（§6.5）。
-- **Q：换机器后 Qwen3 权重路径不对？** `export VLN_MODEL_PATH=/path/to/Qwen3-VL-4B-Instruct`（`source/paths.py` 支持）。
+- **Q：换机器后 Qwen3 权重路径不对？** `export VLN_MODEL_PATH=/path/to/Qwen3-VL-4B-Instruct`（`source/common/paths.py` 支持）。
 - **Q：数据全部重新生成要多久？** 约 40 ep/s（瞬移渲染），5 万样本 ≈ 1568 集 ≈ 40 分钟量级。
 - **Q：行走策略能换吗？** 能：换 `model/t800_260618_165257_30000.mnn`，或改 `mujoco/t800.yaml` 的 `policy:` 路径。

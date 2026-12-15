@@ -3,7 +3,7 @@
 需要本机有显示器（viewer 是 GUI）。运行后 viewer 会弹出，机器人边"思考"（VLM 推理，会停一下）边走向目标。
 viewer 里可切相机：左侧 Rendering 面板把 Camera 选到 head（第一视角）或 topdown（俯视）。
 
-运行：python source/watch_demo.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt
+运行：python source/viz/watch_demo.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt
 """
 from __future__ import annotations
 
@@ -14,10 +14,14 @@ import numpy as np
 import mujoco
 import mujoco.viewer
 
-from nav_walker import NavWalker
-from gen_data import sample_episode, COLORS
-from planner import GridPlanner
-from vlm_policy import load_policy, predict
+import sys
+import pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))   # 入口在子包：source/ 上 sys.path，供包 import
+
+from deploy.nav_walker import NavWalker
+from data_gen.gen_data import sample_episode, COLORS
+from data_gen.planner import GridPlanner
+from sft.vlm_policy import load_policy, predict
 
 
 def main():

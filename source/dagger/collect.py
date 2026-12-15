@@ -9,8 +9,8 @@
 样本格式与 gen_data 的 samples.jsonl 一致（split="train"、meta.expert=True），可直接喂 train.py 回灌。
 
 运行：
-  python source/collect.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out_dir data/dagger_data --n_episodes 20
-  python source/collect.py --expert --out_dir data/dagger_data --n_episodes 30
+  python source/dagger/collect.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out_dir data/dagger_data --n_episodes 20
+  python source/dagger/collect.py --expert --out_dir data/dagger_data --n_episodes 30
 """
 from __future__ import annotations
 
@@ -21,13 +21,16 @@ import json
 import numpy as np
 from PIL import Image
 
-from nav_walker import NavWalker
-from controller import waypoint_to_command
-from gen_data import sample_episode, COLORS
-from planner import GridPlanner
-from vlm_policy import load_policy, predict
-from expert import expert_label
-from paths import DATA_DIR
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))   # 入口在子包：source/ 上 sys.path，供包 import
+
+from deploy.nav_walker import NavWalker
+from deploy.controller import waypoint_to_command
+from data_gen.gen_data import sample_episode, COLORS
+from data_gen.planner import GridPlanner
+from sft.vlm_policy import load_policy, predict
+from dagger.expert import expert_label
+from common.paths import DATA_DIR
 
 FRAME_INTERVAL = 0.3       # 采帧间距（位移，米）
 FRAME_YAW = 0.4            # 采帧间距（转向，弧度）

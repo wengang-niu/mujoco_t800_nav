@@ -11,12 +11,12 @@ import dataclasses
 import mujoco
 import numpy as np
 
-from vln_env import (SHAPES, SHAPE_RADIUS, OBJ_NAMES,
-                     quat_to_rot, yaw_to_quat, ROBOT_BASE_Z)
-from config import load_config
-from walker import Walker
-from controller import waypoint_to_command
-from paths import NAV_XML
+from data_gen.vln_env import (SHAPES, SHAPE_RADIUS, OBJ_NAMES,
+                              quat_to_rot, yaw_to_quat, ROBOT_BASE_Z)
+from common.config import load_config
+from deploy.walker import Walker
+from deploy.controller import waypoint_to_command
+from common.paths import NAV_XML
 
 
 class NavWalker(Walker):

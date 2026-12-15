@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from gen_data import (plan_to_nodes, waypoints_from_nodes, label_state, _dist)
+from data_gen.gen_data import (plan_to_nodes, waypoints_from_nodes, label_state, _dist)
 
 
 def expert_label(planner, walker, objects, shapes, target_idx):

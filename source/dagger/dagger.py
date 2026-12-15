@@ -1,8 +1,8 @@
 """DAgger 回灌：合并 dagger 样本到基础数据 → 用 train.py 重训（支持热启动）。
 
 一次迭代的用法（DAgger 循环，多轮重复）：
-  1. python source/collect.py --ckpt <旧ckpt> --out_dir data/dagger_data --n_episodes N    # 采集
-  2. python source/dagger.py --base data/out_50k --dagger data/dagger_data \
+  1. python source/dagger/collect.py --ckpt <旧ckpt> --out_dir data/dagger_data --n_episodes N    # 采集
+  2. python source/dagger/dagger.py --base data/out_50k --dagger data/dagger_data \
        --out data/runs/dagger --resume model/vlm/sft_v3/ckpt_step1000.pt --max_steps 2000   # 合并+重训
   3. 用新 ckpt 回到第 1 步，继续下一轮
 """
@@ -14,10 +14,12 @@ import shutil
 import subprocess
 import sys
 
-from paths import ROOT, DATA_DIR, RUNS_DIR
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))   # 入口在子包：source/ 上 sys.path，供包 import
+
+from common.paths import ROOT, DATA_DIR, RUNS_DIR
 
 SOURCE = ROOT / "source"                                              # 代码目录
-TRAIN_SCRIPT = SOURCE / "train.py"                                    # 重训入口
+TRAIN_SCRIPT = SOURCE / "sft" / "train.py"                            # 重训入口
 PY = sys.executable                                                   # 用当前环境的 python（须为 t800）
 
 

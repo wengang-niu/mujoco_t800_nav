@@ -5,7 +5,7 @@
   2. 路点加权：WAYPOINT_WEIGHTS = [1.0, 0.6, 0.4, 0.25, 0.15]（近重远轻）
   3. 逐样本归一化：每样本按自己的有效路点数归一，再对样本平均
 
-运行：python source/train.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
+运行：python source/sft/train.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
       --out data/runs/v2 --batch_size 8 --epochs 1
 """
 from __future__ import annotations
@@ -22,9 +22,12 @@ from torch.utils.data import DataLoader
 from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
 from peft import LoraConfig, get_peft_model
 
-from model import VLNNavModel
-from dataset import VLNDataset, collate, split_by_field, load_samples
-from paths import MODEL_PATH, RUNS_DIR
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))   # 入口在子包：source/ 上 sys.path，供包 import
+
+from sft.model import VLNNavModel
+from sft.dataset import VLNDataset, collate, split_by_field, load_samples
+from common.paths import MODEL_PATH, RUNS_DIR
 
 # 路点加权：近处精修、远处粗方向（wp1 是控制器下一步执行的点）
 WAYPOINT_WEIGHTS = [1.0, 0.6, 0.4, 0.25, 0.15]

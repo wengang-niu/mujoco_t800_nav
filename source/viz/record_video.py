@@ -1,6 +1,6 @@
 """录视频：跑一个较长的成功 episode（目标距离 4~7m），用俯视相机录成 mp4。
 
-运行：python source/record_video.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out data/viz_success/video.mp4
+运行：python source/viz/record_video.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out data/viz_success/video.mp4
 """
 from __future__ import annotations
 
@@ -10,11 +10,14 @@ import pathlib
 import numpy as np
 import cv2
 
-from nav_walker import NavWalker
-from gen_data import sample_episode, COLORS
-from planner import GridPlanner
-from vlm_policy import load_policy, predict
-from paths import DATA_DIR
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))   # 入口在子包：source/ 上 sys.path，供包 import
+
+from deploy.nav_walker import NavWalker
+from data_gen.gen_data import sample_episode, COLORS
+from data_gen.planner import GridPlanner
+from sft.vlm_policy import load_policy, predict
+from common.paths import DATA_DIR
 
 FPS = 30
 

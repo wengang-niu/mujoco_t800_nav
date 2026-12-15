@@ -11,7 +11,7 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
-from gen_data import WAYPOINT_LOOKAHEAD
+from data_gen.gen_data import WAYPOINT_LOOKAHEAD
 
 HIDDEN = 2560          # Qwen3-VL-4B text_config.hidden_size
 TRUNK = 512

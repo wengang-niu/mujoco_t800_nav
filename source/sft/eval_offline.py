@@ -1,6 +1,6 @@
 """离线评测：在 test 集上算 goal 像素误差 / mode 准确率 / waypoint 误差。
 
-运行：python source/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
+运行：python source/sft/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
       --ckpt model/vlm/sft_v3/ckpt_step1000.pt --split test --n 500
 """
 from __future__ import annotations
@@ -11,10 +11,13 @@ import numpy as np
 import torch
 from transformers import AutoProcessor
 
-from train import build_model, MODEL_PATH
-from dataset import load_samples, MODE2ID
-from gen_data import WAYPOINT_LOOKAHEAD
-from vlm_policy import process_sample
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))   # 入口在子包：source/ 上 sys.path，供包 import
+
+from sft.train import build_model, MODEL_PATH
+from sft.dataset import load_samples, MODE2ID
+from data_gen.gen_data import WAYPOINT_LOOKAHEAD
+from sft.vlm_policy import process_sample
 
 W, H = 512, 384   # 与数据生成一致（gen_data 默认尺寸）
 

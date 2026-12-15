@@ -2,7 +2,7 @@
 
 只做瞬移渲染（teleport-render，sim-only），不驱动步态、不加载行走策略。
 数据流：设 qpos → mj_forward → renderer.render()。
-物理步进版（真走）见 nav_walker.py。
+物理步进版（真走）见 deploy/nav_walker.py。
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import numpy as np
 import mujoco
 from PIL import Image
 
-from paths import NAV_XML
+from common.paths import NAV_XML
 
 SCENE_PATH = NAV_XML   # 导航场景（mujoco/nav/nav_v1.xml），路径唯一来源在 paths.py
 

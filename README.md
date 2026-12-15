@@ -82,19 +82,19 @@
 
 > 以上 GIF 为 DAgger 第 1 轮录制（14/16：失败 ep01 走偏、ep05 远目标）。第 2 轮后「走偏」已修复，
 > 剩余失败仅剩远目标（12m+，目标只有几像素，路点方向预测不准——属已知边界，见教程 §6.5）。
-> 原始 mp4 在 `data/eval_videos/`，重录命令：`python source/record_eval_video.py --ckpt model/vlm/dagger/model.pt`。
+> 原始 mp4 在 `data/eval_videos/`，重录命令：`python source/viz/record_eval_video.py --ckpt model/vlm/dagger/model.pt`。
 
 ## ⚡ 快速开始
 
 ```bash
 conda activate t800                                   # 唯一环境（含全部依赖）
 # 1. 数据抽检可视化（用现有 5 万样本集）
-python source/preview.py --out_dir data/out_smoke --n_samples 20
+python source/data_gen/preview.py --out_dir data/out_smoke --n_samples 20
 # 2. 离线评测（SFT 基线 ckpt）
-python source/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
+python source/sft/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
     --ckpt model/vlm/sft_v3/ckpt_step1000.pt --split test --n 500
 # 3. 闭环评测（DAgger 最终 ckpt，机器人真走）
-python source/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16
+python source/deploy/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16
 ```
 
 ## 📁 目录结构
@@ -115,13 +115,12 @@ python source/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16
 
 | 文件 | 环节 |
 |---|---|
-| `paths.py` | 全部路径常量（唯一来源） |
-| `config.py` `walker.py` `policy.py` | T800 行走：配置 / 物理+策略步进 / MNN 策略 |
-| `vln_env.py` `planner.py` `gen_data.py` `preview.py` | 场景与数据：瞬移渲染 / 占据网格+A* / 数据工厂 / 抽检可视化 |
-| `model.py` `dataset.py` `train.py` `eval_offline.py` `vlm_policy.py` | 模型与训练：Qwen3-VL+LoRA+回归头 / 数据加载 / SFT / 离线评测 / 加载+预测共享模块 |
-| `nav_walker.py` `controller.py` `closed_loop.py` | 闭环：物理步进 NavWalker / 路点→速度指令 / 闭环评测 |
-| `expert.py` `collect.py` `dagger.py` | DAgger：A* 专家打标 / 在线采集（`--expert` 可切规则基线采集）/ 合并+回灌重训 |
-| `record_eval_video.py` `record_video.py` `visualize.py` `watch_demo.py` `make_figs.py` | 可视化与演示 |
+| `common/paths.py` `common/config.py` | 基础：路径常量（唯一来源）/ 机器人配置读取 |
+| `data_gen/gen_data.py` `data_gen/vln_env.py` `data_gen/planner.py` `data_gen/preview.py` | 数据生成：数据工厂 / 瞬移渲染 / 占据网格+A* / 抽检可视化 |
+| `sft/train.py` `sft/model.py` `sft/dataset.py` `sft/vlm_policy.py` `sft/eval_offline.py` | 模型与训练：SFT / Qwen3-VL+LoRA+回归头 / 数据加载 / 加载+预测共享模块 / 离线评测 |
+| `deploy/closed_loop.py` `deploy/nav_walker.py` `deploy/walker.py` `deploy/policy.py` `deploy/controller.py` | 闭环：闭环评测 / 物理步进 NavWalker / 物理+策略步进 / MNN 策略 / 路点→速度指令 |
+| `dagger/dagger.py` `dagger/collect.py` `dagger/expert.py` | DAgger：合并+回灌重训 / 在线采集（`--expert` 可切规则基线采集）/ A* 专家打标 |
+| `viz/record_eval_video.py` `viz/record_video.py` `viz/visualize.py` `viz/watch_demo.py` `viz/make_figs.py` | 可视化与演示 |
 
 ## 📚 文档
 

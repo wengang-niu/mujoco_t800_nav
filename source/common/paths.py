@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import pathlib
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent       # 工程根（本文件位于 <根>/source/）
+ROOT = pathlib.Path(__file__).resolve().parents[2]     # 工程根（本文件位于 <根>/source/common/）
 
 # ---- 模型与场景 ----
 NAV_XML = ROOT / "mujoco" / "nav" / "nav_v1.xml"            # VLN 导航场景（16×12m + 4 物体）

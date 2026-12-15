@@ -3,7 +3,7 @@
 生成算法调研所需的全部图片（可复现）。
 
 用法：
-    conda run -n t800 python source/make_figs.py
+    conda run -n t800 python source/viz/make_figs.py
 
 产出：
     doc/images/*.png              自绘中文数据流图（matplotlib）
@@ -30,8 +30,8 @@ C_ADOPT = "#7B4FA3"   # 本项目采用（紫）
 C_TXT   = "#222222"
 C_ARROW = "#5A5A5A"
 
-HERE = pathlib.Path(__file__).resolve().parent          # <根>/source/
-IMGDIR = str(HERE.parent / "doc" / "images")            # 输出到 <根>/doc/images/
+HERE = pathlib.Path(__file__).resolve().parents[1]   # <根>/source/（本文件位于 source/viz/）
+IMGDIR = str(HERE.parent / "doc" / "images")         # 输出到 <根>/doc/images/
 
 
 # ======================================================================

@@ -10,8 +10,8 @@ import pathlib
 import mujoco
 import numpy as np
 
-from config import Config
-from policy import MnnPolicy
+from common.config import Config
+from deploy.policy import MnnPolicy
 
 # 世界系重力方向（单位向量），投影到机体系表示机身姿态
 _GRAVITY = np.array([0.0, 0.0, -1.0])

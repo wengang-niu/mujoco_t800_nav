@@ -5,7 +5,7 @@
   右：深色信息面板（540 宽），大号清晰字体，含自然语言指令、像素坐标、米制坐标
 产出 out_dir/preview/ 下 PNG + index.html。
 
-运行：python source/preview.py --out_dir data/out_smoke --n_samples 200
+运行：python source/data_gen/preview.py --out_dir data/out_smoke --n_samples 200
 """
 from __future__ import annotations
 
@@ -15,10 +15,13 @@ import pathlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from vln_env import NavEnv, COLORS
-from gen_data import WAYPOINT_LOOKAHEAD, rel_to_world
-from dataset import MODE_COLORS
-from paths import FONT_PATH, DATA_DIR
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))   # 入口在子包：source/ 上 sys.path，供包 import
+
+from data_gen.vln_env import NavEnv, COLORS
+from data_gen.gen_data import WAYPOINT_LOOKAHEAD, rel_to_world
+from sft.dataset import MODE_COLORS
+from common.paths import FONT_PATH, DATA_DIR
 
 # 中文清晰字体（Noto Sans CJK SC；index=2 为简体中文面）
 _FONT_PATH = FONT_PATH

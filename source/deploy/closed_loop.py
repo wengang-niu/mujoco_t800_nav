@@ -5,7 +5,7 @@
   （3 帧起手 → 模型出路点/mode → 控制器转速度指令 → 物理步进 → 每 0.3m 采帧滚动缓冲
    → 到 stop/超时结束）→ 判成功（stop 且距目标 ≤1m 且无碰撞）。
 
-运行：python source/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16
+运行：python source/deploy/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16
 """
 from __future__ import annotations
 
@@ -16,10 +16,13 @@ from collections import Counter
 
 import numpy as np
 
-from nav_walker import NavWalker
-from gen_data import sample_episode, COLORS
-from planner import GridPlanner
-from vlm_policy import load_policy, predict
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))   # 入口在子包：source/ 上 sys.path，供包 import
+
+from deploy.nav_walker import NavWalker
+from data_gen.gen_data import sample_episode, COLORS
+from data_gen.planner import GridPlanner
+from sft.vlm_policy import load_policy, predict
 
 TIMEOUT_DECISIONS = 80          # 决策次数上限
 SUCCESS_DIST = 1.0              # 成功半径（ObjectNav 1m）

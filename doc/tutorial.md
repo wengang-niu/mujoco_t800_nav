@@ -41,8 +41,8 @@
 
   | 文件 | 大小 | 用途 |
   |---|---|---|
-  | `model/vlm/sft_v3/ckpt_step1000.pt` | 535M | SFT 基线（本地保留、不入库，可由 `train.py` 重训得到） |
-  | `model/vlm/dagger/model.pt` | 535M | DAgger 最终模型（本地保留、不入库，可由 `dagger.py` 重训得到） |
+  | `model/vlm/sft_v3/ckpt_step1000.pt` | 535M | SFT 基线（本地保留、不入库，可由 `sft/train.py` 重训得到） |
+  | `model/vlm/dagger/model.pt` | 535M | DAgger 最终模型（本地保留、不入库，可由 `dagger/dagger.py` 重训得到） |
   | `model/t800_260618_165257_30000.mnn` | 4.1M | T800 22 关节行走策略（MNN 推理，入库） |
 
   > 权重不随仓库分发：重训命令见 §9.2，或从有权限的机器拷贝到 `model/vlm/` 对应路径。
@@ -98,7 +98,7 @@
 | `deploy/closed_loop.py` | 闭环评测 | 真走 rollout + SR 统计 |
 | `dagger/expert.py` | 专家打标 | 当前位姿 + 场景 → A* 算 waypoint/mode/goal（DAgger 的「教练」） |
 | `dagger/collect.py` | DAgger 采集 | 跑当前策略闭环、每决策点存帧+专家标签；`--expert` 切换规则基线采集 |
-| `dagger/dagger.py` | DAgger 回灌 | 合并 dagger 样本到基础数据 → 调 `train.py` 重训 |
+| `dagger/dagger.py` | DAgger 回灌 | 合并 dagger 样本到基础数据 → 调 `sft/train.py` 重训 |
 | `viz/record_eval_video.py` `viz/record_video.py` `viz/visualize.py` `viz/watch_demo.py` | 可视化 | 第一视角标注视频 / 俯视视频 / 轨迹图+关键帧 / viewer 实时观看 |
 | `viz/make_figs.py` | 绘图 | 生成 `doc/images/` 下的算法数据流图 |
 
@@ -124,7 +124,7 @@
   颜色 {红, 蓝, 橙, 绿}；**形状与颜色随机双射**（每集重排）。
 - 采样约束（拒绝采样）：物体-物体 ≥2m、机器人-物体 ≥1.5m、离墙 ≥0.7m；**A* 可达性检查**（无解重采）。
 - 可见/搜索配比：目标在初始 3 帧可见的 episode ≈ **70%**、需搜索 ≈ **30%**（按 episode 统计；
-  实现：每集按 0.7 概率要求初始可见，对出生 yaw 拒绝采样，见 `gen_data.py` 的 `gen_episode`）。
+  实现：每集按 0.7 概率要求初始可见，对出生 yaw 拒绝采样，见 `data_gen/gen_data.py` 的 `gen_episode`）。
 
 ### 2.3 坐标系与相机（已实测）
 
@@ -149,7 +149,7 @@
 
 ### 2.5 数据划分与评测协议
 
-- 按 **episode 序号 80/10/10** 划分 train/val/test（`gen_data.py` 的 `assign_split`；同 episode 样本天然同集，防近重复帧泄漏）。
+- 按 **episode 序号 80/10/10** 划分 train/val/test（`data_gen/gen_data.py` 的 `assign_split`；同 episode 样本天然同集，防近重复帧泄漏）。
 - 每集记录：episode_id、划分、4 物体 {id/形状/颜色/位姿}、机器人出生位姿、目标 id+指令、
   3 帧引用 + 相机参数、A* 路径与拒绝统计、标签+掩码。
 - 评测每集报告：成功/失败、终点误差、碰撞、超时、mode 混淆、goal 像素误差；
@@ -556,10 +556,10 @@ python source/dagger/collect.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out_d
 python source/dagger/dagger.py --base data/out_50k --dagger data/dagger_data --out data/runs/dagger \
     --resume model/vlm/sft_v3/ckpt_step1000.pt --max_steps 2000
 # 可视化
-python source/viz/record_eval_video.py --ckpt model/vlm/dagger/model.pt        # 16 集第一视角标注视频
-python source/viz/visualize.py --ckpt model/vlm/dagger/model.pt                # 成功案例轨迹图+关键帧
-python source/viz/record_video.py --ckpt model/vlm/dagger/model.pt             # 俯视 mp4
-python source/viz/watch_demo.py --ckpt model/vlm/dagger/model.pt               # viewer 实时看（需显示器）
+python source/viz/record_eval_video.py --ckpt model/vlm/dagger/model.pt       # 16 集第一视角标注视频
+python source/viz/visualize.py --ckpt model/vlm/dagger/model.pt               # 成功案例轨迹图+关键帧
+python source/viz/record_video.py --ckpt model/vlm/dagger/model.pt            # 俯视 mp4
+python source/viz/watch_demo.py --ckpt model/vlm/dagger/model.pt              # viewer 实时看（需显示器）
 ```
 
 ### 9.3 常见坑 / FAQ

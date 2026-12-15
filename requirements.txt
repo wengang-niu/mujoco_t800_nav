@@ -1,4 +1,27 @@
-mujoco>=3.0
-numpy>=1.24
-MNN>=2.0
-PyYAML>=6.0
+# VLN 项目依赖（按 conda t800 环境实测版本锁定）
+# 安装：pip install -r requirements.txt
+# torch 需带 CUDA 索引安装：
+#   pip install torch==2.11.0+cu128 --index-url https://download.pytorch.org/whl/cu128
+# 完整环境也可用 conda 建：conda create -n t800 python=3.12 && conda activate t800 && pip install -r requirements.txt
+
+# ---- 仿真 ----
+mujoco==4.0.0
+
+# ---- 行走策略推理（T800 的 .mnn 模型）----
+MNN==3.6.2
+
+# ---- 数值/基础 ----
+numpy==2.5.4
+PyYAML==6.0.3
+
+# ---- 深度学习（VLM SFT/推理）----
+torch==2.11.0+cu128
+transformers==5.22.2
+peft==0.20.0
+accelerate==1.16.0
+safetensors==0.8.0
+
+# ---- 图像/可视化 ----
+pillow==13.0.0
+opencv-python==5.1.0.95
+matplotlib==3.11.2

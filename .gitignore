@@ -17,20 +17,7 @@ MUJOCO_LOG.TXT
 .DS_Store
 Thumbs.db
 
-# try/ VLN 教程的生成物（数据/权重/图，几 GB，不进库）
-try/**/data*/
-try/**/output/
-try/**/out/
-
-# vln/ 生成数据（frames/samples/stats/preview，可重新生成）
-vln/**/out_*/
-# 训练 checkpoint：默认全排除，只保留最优可用 ckpt（Git LFS 管理）
-vln/**/runs/**
-!vln/**/runs/dagger_v2/
-vln/**/runs/dagger_v2/**
-!vln/**/runs/dagger_v2/model.pt
-
-# vln/ 闭环与 DAgger 生成物（视频、可视化、采集数据，可重新生成）
-vln/**/dagger_data*/
-vln/**/eval_videos/
-vln/**/viz_success/
+# 数据产物（样本集/训练记录/DAgger 数据/视频，全部可重新生成，整体不入库）
+data/
+# 模型权重（SFT/DAgger ckpt 各 535M，本地保留、不入库）
+model/vlm/

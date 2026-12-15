@@ -9,7 +9,7 @@ import numpy as np
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DEFAULT_CONFIG_PATH = ROOT / "config" / "t800.yaml"
+DEFAULT_CONFIG_PATH = ROOT / "mujoco" / "t800.yaml"   # 机器人配置随模型存放（<根>/mujoco/）
 
 
 @dataclass(frozen=True)

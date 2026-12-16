@@ -33,6 +33,13 @@
 
 ![机器人第一视角：模型看到的 3 帧观测](doc/images/robot_eye_view.png)
 
+训练样本长这样（`preview.py` 抽检图）：左 = 当前帧标注（**红十字 = Goal 像素标签**、**蓝圈 1–5 = 5 个路点**、
+左下角黄/青箭头 = 像素轴 u→/v↓），右 = 信息面板（指令 / 像素与米制坐标 / mode / 距离 / 可见性）。
+
+| ![move：远目标（可见，9.8m）](doc/images/sample_move_far.png) | ![move：接近目标（可见，2.0m）](doc/images/sample_move_near.png) | ![search：目标不可见，转向寻找（7.6m）](doc/images/sample_search.png) | ![stop：到站停车（0.7m）](doc/images/sample_stop.png) |
+|---|---|---|---|
+| *move：目标在视野内，沿路点行进* | *move：接近目标* | *search：目标不可见，原地转向寻找* | *stop：到站停车* |
+
 | | 规格 |
 |---|---|
 | 机器人 | T800 人形，25 关节（行走策略驱动 22 主动关节），浮基高约 1.02m；MNN 行走策略 100Hz |

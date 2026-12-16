@@ -56,7 +56,7 @@ class GridPlanner:
         return grid
 
     def _in_bounds(self, cx, cy):
-        return 0 <= cx < self.nx and 0 <= cy < self.ny
+        return 0 <= cx < self.nx and 0 <= cy < self.ny   # 格坐标是否在网格内
 
     def astar(self, grid, start_xy, goal_xy):
         """从 start 到 goal 的 8 连通 A*（欧氏启发，可采纳）。返回世界坐标路径 list[(x,y)]（含首尾），无解返回 None。"""

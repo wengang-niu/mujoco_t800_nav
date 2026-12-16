@@ -55,9 +55,9 @@ def _dist(a, b):
 
 def shortest_angle(a, b):
     """a-b 归一化到 [-π, π]（最小转向角）。"""
-    d = (a - b) % (2 * np.pi)
+    d = (a - b) % (2 * np.pi)          # 角度差取模到 [0, 2π)
     if d > np.pi:
-        d -= 2 * np.pi
+        d -= 2 * np.pi                 # 折回 [-π, π]
     return float(d)
 
 
@@ -76,8 +76,8 @@ def rel_se2(robot_xy, robot_yaw, wp_xy, wp_yaw):
 
 def rel_to_world(robot_x, robot_y, yaw, xr, yr):
     """rel_se2 的逆变换：机器人相对 (xr, yr) → 世界坐标（可视化用）。"""
-    c, s = np.cos(yaw), np.sin(yaw)
-    return robot_x + c * xr - s * yr, robot_y + s * xr + c * yr
+    c, s = np.cos(yaw), np.sin(yaw)                        # 朝向正/余弦
+    return robot_x + c * xr - s * yr, robot_y + s * xr + c * yr   # 相对 → 世界坐标
 
 
 # ---- 采样 ----
@@ -352,53 +352,53 @@ def assign_split(idx):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--target_samples", type=int, default=0, help="按目标样本数生成（0=用 --n_episodes）")
-    ap.add_argument("--n_episodes", type=int, default=50)
-    ap.add_argument("--out_dir", type=pathlib.Path, default=DATA_DIR / "out_smoke")
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--width", type=int, default=512)
-    ap.add_argument("--height", type=int, default=384)
-    ap.add_argument("--max_episodes", type=int, default=100000)
+    ap.add_argument("--n_episodes", type=int, default=50)          # episode 数（target_samples=0 时生效）
+    ap.add_argument("--out_dir", type=pathlib.Path, default=DATA_DIR / "out_smoke")   # 输出目录
+    ap.add_argument("--seed", type=int, default=0)                 # 随机种子（可复现）
+    ap.add_argument("--width", type=int, default=512)              # 渲染宽（像素）
+    ap.add_argument("--height", type=int, default=384)             # 渲染高（像素）
+    ap.add_argument("--max_episodes", type=int, default=100000)    # 总尝试上限（防死循环）
     args = ap.parse_args()
 
-    rng = np.random.default_rng(args.seed)
+    rng = np.random.default_rng(args.seed)                 # 随机数生成器
     out_dir = args.out_dir
-    (out_dir / "frames").mkdir(parents=True, exist_ok=True)
+    (out_dir / "frames").mkdir(parents=True, exist_ok=True)   # 建帧输出目录
 
-    env = NavEnv(width=args.width, height=args.height)
-    planner = GridPlanner()
+    env = NavEnv(width=args.width, height=args.height) #相机像素
+    planner = GridPlanner()                                # A* 规划器（复用，只换 grid）
 
-    all_samples = []
-    split_count = {"train": 0, "val": 0, "test": 0}
+    all_samples = []                                # 累积所有样本
+    split_count = {"train": 0, "val": 0, "test": 0}   # 各 split 样本计数
     stats = {"n_ok": 0, "reject": {}, "visible_ep": 0, "search_ep": 0, "forced": 0,
-             "mode": {"move": 0, "search": 0, "stop": 0}}
+             "mode": {"move": 0, "search": 0, "stop": 0}}   # 统计字典（成功/拒绝/可见/模式）
 
-    target = args.target_samples
-    n_ep = args.n_episodes
+    target = args.target_samples                    # 目标样本总数（0=按 episode 数）
+    n_ep = args.n_episodes                          # 目标 episode 数
     i = 0                                          # 成功 episode 计数
     attempts = 0                                   # 总尝试次数（含被拒绝的）
-    t0 = time.time()
+    t0 = time.time()                               # 计时起点
     while True:
-        done = (len(all_samples) >= target) if target else (i >= n_ep)
+        done = (len(all_samples) >= target) if target else (i >= n_ep)   # 完成判据
         if done or attempts >= args.max_episodes * 50:   # 尝试上限兜底（防死循环）
             break
         attempts += 1
         want_visible = rng.random() < VIS_RATIO   # 按 70% 概率要求初始可见
-        split = assign_split(i)
-        ep_id = f"e{i:05d}"
-        res = gen_episode(env, planner, rng, ep_id, split, out_dir, want_visible)
+        split = assign_split(i)                   # 按 episode 序 80/10/10 划分
+        ep_id = f"e{i:05d}"                       # episode 编号
+        res = gen_episode(env, planner, rng, ep_id, split, out_dir, want_visible)   # 生成一个 episode
         if "samples" not in res:                   # 被拒绝：记录原因继续
             key = res.get("rejected", "unknown")
             stats["reject"][key] = stats["reject"].get(key, 0) + 1
             continue
-        all_samples.extend(res["samples"])
-        split_count[split] += len(res["samples"])
-        stats["n_ok"] += 1
-        stats["visible_ep" if res["start_visible"] else "search_ep"] += 1
+        all_samples.extend(res["samples"])         # 收样本
+        split_count[split] += len(res["samples"])  # 该 split 计数
+        stats["n_ok"] += 1                         # 成功 episode +1
+        stats["visible_ep" if res["start_visible"] else "search_ep"] += 1   # 可见/搜索分桶
         if res["forced"]:
-            stats["forced"] += 1
+            stats["forced"] += 1                   # 未命中目标桶的 episode
         for m in ("move", "search", "stop"):
-            stats["mode"][m] += res["mode_count"][m]
-        i += 1
+            stats["mode"][m] += res["mode_count"][m]   # 汇总各 mode 样本数
+        i += 1                                     # 成功计数推进
         if i % 200 == 0:
             el = time.time() - t0
             print(f"episodes {i}  samples {len(all_samples)}  "
@@ -416,13 +416,13 @@ def main():
     stats["attempts"] = attempts
     stats["elapsed_s"] = round(time.time() - t0, 1)
 
-    with open(out_dir / "samples.jsonl", "w", encoding="utf-8") as f:
+    with open(out_dir / "samples.jsonl", "w", encoding="utf-8") as f:   # 写样本集（每行一个样本）
         for s in all_samples:
             f.write(json.dumps(s, ensure_ascii=False) + "\n")
-    with open(out_dir / "stats.json", "w", encoding="utf-8") as f:
+    with open(out_dir / "stats.json", "w", encoding="utf-8") as f:      # 写统计
         json.dump(stats, f, ensure_ascii=False, indent=2)
 
-    print(json.dumps(stats, ensure_ascii=False, indent=2))
+    print(json.dumps(stats, ensure_ascii=False, indent=2))              # 控制台打印汇总
 
 
 if __name__ == "__main__":

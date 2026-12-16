@@ -29,19 +29,18 @@ class NavWalker(Walker):
 
         self.W, self.H = width, height
         self.renderer = mujoco.Renderer(self.model, height=height, width=width)
-        self.camid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_CAMERA, "head")
-        self.fovy = np.deg2rad(self.model.cam_fovy[self.camid])   # 注意：cam_fovy 单位是「度」
+        self.fovy = np.deg2rad(self.model.camera("head").fovy[0])   # head 相机竖直视场角（度→弧度）
 
-        # 物体 freejoint qpos 下标 + 候选 geom id + home 位置
-        self.obj_fj_qadr = [self.model.joint(f"{n}_fj").qposadr[0] for n in OBJ_NAMES]
+        # 候选 geom id + home 位置
         self.obj_geoms = {}                                      # obj_i -> {shape: geom_id}
         self.geom_home = {}                                      # geom_id -> 原始局部 pos
         for n in OBJ_NAMES:
             gmap = {}
             for shp in SHAPES:
-                gid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, f"{n}_{shp}")
+                g = self.model.geom(f"{n}_{shp}")                # 命名式查 geom（名字错抛 KeyError）
+                gid = g.id
                 gmap[shp] = gid
-                self.geom_home[gid] = self.model.geom_pos[gid].copy()
+                self.geom_home[gid] = g.pos.copy()
             self.obj_geoms[n] = gmap
         self.obj_shape = [None] * 4                               # 每物体当前形状/激活 geom
         self.obj_active_geom = [-1] * 4
@@ -78,9 +77,9 @@ class NavWalker(Walker):
         return False
 
     def place_object(self, i, x, y):
-        adr = self.obj_fj_qadr[i]                                  # body 原点 z=0，几何体各自向上偏移
-        self.data.qpos[adr:adr + 3] = [x, y, 0.0]
-        self.data.qpos[adr + 3:adr + 7] = [1.0, 0.0, 0.0, 0.0]     # 单位四元数
+        q = self.data.joint(f"{OBJ_NAMES[i]}_fj").qpos            # 该物体 freejoint 的 qpos（live 视图）
+        q[:3] = [x, y, 0.0]                                       # body 原点 z=0，几何体各自向上偏移
+        q[3:] = [1.0, 0.0, 0.0, 0.0]                              # 单位四元数
 
     def set_object(self, i, shape, color_rgb):
         """物体 i 设形状与颜色。隐藏候选 geom 用「透明+group1+保持 home 位置」。
@@ -112,8 +111,8 @@ class NavWalker(Walker):
         return float(self.data.qpos[0]), float(self.data.qpos[1]), yaw
 
     def object_xy(self, i):
-        adr = self.obj_fj_qadr[i]
-        return float(self.data.qpos[adr]), float(self.data.qpos[adr + 1])
+        q = self.data.joint(f"{OBJ_NAMES[i]}_fj").qpos            # freejoint qpos（live 视图）
+        return float(q[0]), float(q[1])
 
     # ---- 渲染与投影 ----
     def render(self):
@@ -121,8 +120,8 @@ class NavWalker(Walker):
         return self.renderer.render()                              # (H, W, 3) uint8
 
     def _cam_frame(self):
-        xpos = self.data.cam_xpos[self.camid].copy()
-        R = self.data.cam_xmat[self.camid].reshape(3, 3)           # 列主序：R[:,j]=相机第 j 轴在世界系
+        xpos = self.data.camera("head").xpos.copy()
+        R = self.data.camera("head").xmat.reshape(3, 3)           # 列主序：R[:,j]=相机第 j 轴在世界系
         return xpos, R
 
     def project(self, p_world):

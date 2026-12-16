@@ -61,24 +61,23 @@ class NavEnv:
 
     def __init__(self, width: int = 512, height: int = 384):
         # 512×384：32 的倍数，匹配 Qwen3-VL 的 patch16×merge2=32px 网格，避免处理器缩放
-        self.W, self.H = width, height
-        self.model = mujoco.MjModel.from_xml_path(str(SCENE_PATH))
-        self.data = mujoco.MjData(self.model)
-        self.renderer = mujoco.Renderer(self.model, height=height, width=width)
-        self.camid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_CAMERA, "head")
-        # cam_fovy 单位是「度」，先转弧度，投影里的 tan() 才能直接用
-        self.fovy = np.deg2rad(self.model.cam_fovy[self.camid])
+        self.W, self.H = width, height                                       # 出图分辨率（像素）
+        self.model = mujoco.MjModel.from_xml_path(str(SCENE_PATH))           # 编译场景 XML → 静态模型
+        self.data = mujoco.MjData(self.model)                                # 基于模型建运行时状态
+        self.renderer = mujoco.Renderer(self.model, height=height, width=width)   # 离屏渲染器
+        # head 相机竖直视场角：cam_fovy 单位是「度」，转弧度后投影里的 tan() 才能直接用
+        self.fovy = np.deg2rad(self.model.camera("head").fovy[0])
 
-        # 物体 freejoint qpos 下标、候选 geom id、home 位置（供显示/隐藏）
-        self.obj_fj_qadr = [self.model.joint(f"{n}_fj").qposadr[0] for n in OBJ_NAMES]
+        # 候选 geom id、home 位置（供显示/隐藏）
         self.obj_geoms = {}     # obj_i -> {shape: geom_id}
         self.geom_home = {}     # geom_id -> 原始局部 pos（3,）
         for n in OBJ_NAMES:
             gmap = {}
             for shp in SHAPES:
-                gid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, f"{n}_{shp}")
+                g = self.model.geom(f"{n}_{shp}")   # 命名式查 geom（名字错抛 KeyError）
+                gid = g.id
                 gmap[shp] = gid
-                self.geom_home[gid] = self.model.geom_pos[gid].copy()
+                self.geom_home[gid] = g.pos.copy()
             self.obj_geoms[n] = gmap
 
         # 每物体当前形状/激活 geom
@@ -97,21 +96,21 @@ class NavEnv:
     # ---- 摆放 ----
     def _reset_robot_pose(self, x, y, yaw):
         """机器人瞬移到 (x, y, yaw)：freejoint 写 qpos + 默认站姿 + 速度清零。"""
-        d = self.data
-        d.qpos[0:2] = [x, y]
-        d.qpos[2] = ROBOT_BASE_Z
-        d.qpos[3:7] = yaw_to_quat(yaw)
-        d.qpos[ROBOT_JOINT_QADR:ROBOT_JOINT_QADR + 25] = DEFAULT_Q
-        d.qvel[:] = 0.0
+        d = self.data                                           # 状态句柄（本地简写）
+        d.qpos[0:2] = [x, y]                                   # 浮基水平位置 (x,y)
+        d.qpos[2] = ROBOT_BASE_Z                               # 浮基高度 z
+        d.qpos[3:7] = yaw_to_quat(yaw)                         # 浮基朝向四元数 (w,x,y,z)
+        d.qpos[ROBOT_JOINT_QADR:ROBOT_JOINT_QADR + 25] = DEFAULT_Q   # 25 关节回默认站姿
+        d.qvel[:] = 0.0                                        # 所有速度清零
 
     def set_robot(self, x, y, yaw):
-        self._reset_robot_pose(x, y, yaw)
+        self._reset_robot_pose(x, y, yaw)                      # 对外统一摆放入口
 
     def place_object(self, i, x, y):
         """物体 i 放到 (x,y)，body 原点在 z=0（几何体各自向上偏移，落在同一地板基准）。"""
-        adr = self.obj_fj_qadr[i]
-        self.data.qpos[adr:adr + 3] = [x, y, 0.0]
-        self.data.qpos[adr + 3:adr + 7] = [1.0, 0.0, 0.0, 0.0]  # 单位四元数
+        q = self.data.joint(f"{OBJ_NAMES[i]}_fj").qpos          # 该物体 freejoint 的 qpos（长度 7 live 视图）
+        q[:3] = [x, y, 0.0]                                     # 写位置 (x, y, z=0)
+        q[3:] = [1.0, 0.0, 0.0, 0.0]                            # 单位四元数（无旋转）
 
     def set_object(self, i, shape, color_rgb):
         """物体 i 设定形状与颜色：激活对应 geom，其余隐藏到 z=-100。
@@ -136,8 +135,8 @@ class NavEnv:
     # ---- 读取 ----
     def object_xy(self, i):
         """物体 i 的当前水平位置 (x, y)。"""
-        adr = self.obj_fj_qadr[i]
-        return float(self.data.qpos[adr]), float(self.data.qpos[adr + 1])
+        q = self.data.joint(f"{OBJ_NAMES[i]}_fj").qpos          # freejoint qpos（live 视图）
+        return float(q[0]), float(q[1])                         # (x, y)
 
     # ---- 渲染 ----
     def render(self):
@@ -152,8 +151,8 @@ class NavEnv:
     # ---- 相机投影与可见性 ----
     def _cam_frame(self):
         """相机位姿：光心位置 xpos + 旋转矩阵 R（列主序：R[:,j]=相机第 j 轴在世界系）。"""
-        xpos = self.data.cam_xpos[self.camid].copy()
-        R = self.data.cam_xmat[self.camid].reshape(3, 3)
+        xpos = self.data.camera("head").xpos.copy()
+        R = self.data.camera("head").xmat.reshape(3, 3)
         return xpos, R
 
     def project(self, p_world):

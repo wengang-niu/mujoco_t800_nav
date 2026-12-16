@@ -21,9 +21,9 @@ N_WP = len(WAYPOINT_LOOKAHEAD)                       # 路点数（与 gen_data 
 MODE_COLORS = {"stop": (0, 230, 0), "search": (255, 170, 0), "move": (110, 170, 255)}
 
 
-def load_samples(path):
+def load_samples(path):   # 逐行解析 samples.jsonl → list[dict]
     with open(path, encoding="utf-8") as f:
-        return [json.loads(l) for l in f if l.strip()]
+        return [json.loads(l) for l in f if l.strip()]   # 跳过空行
 
 
 def split_episodes(samples, val_ratio=0.2, seed=0):
@@ -55,28 +55,28 @@ class VLNDataset(Dataset):
         self.img_root = pathlib.Path(img_root)
         self.W, self.H = W, H
 
-    def __len__(self):
+    def __len__(self):   # 样本数
         return len(self.samples)
 
     def __getitem__(self, idx):
-        s = self.samples[idx]
-        imgs = [Image.open(self.img_root / f).convert("RGB") for f in s["frames"]]
+        s = self.samples[idx]   # 第 idx 条样本
+        imgs = [Image.open(self.img_root / f).convert("RGB") for f in s["frames"]]   # 3 帧历史（相对 img_root）
         msgs = [{"role": "user", "content":
                  [{"type": "image", "image": im} for im in imgs] +
-                 [{"type": "text", "text": s["instruction"]}]}]
+                 [{"type": "text", "text": s["instruction"]}]}]   # 3 帧图 + 指令（模板所需消息格式）
         text = self.processor.apply_chat_template(msgs, tokenize=False,
                                                   add_generation_prompt=False)
-        inp = self.processor(text=[text], images=imgs, return_tensors="pt")
+        inp = self.processor(text=[text], images=imgs, return_tensors="pt")   # 模板+编码 → 模型输入张量
 
-        g = s["goal"]
-        goal = torch.tensor([g["u"] / self.W, g["v"] / self.H]) if g["valid"] else torch.zeros(2)
-        goal_mask = torch.tensor(1.0 if g["valid"] else 0.0)
+        g = s["goal"]   # 目标物体标注
+        goal = torch.tensor([g["u"] / self.W, g["v"] / self.H]) if g["valid"] else torch.zeros(2)   # 归一化 (u/W, v/H)；无效置 0
+        goal_mask = torch.tensor(1.0 if g["valid"] else 0.0)   # 有效目标掩码
 
-        wps = torch.zeros(N_WP, 4)
-        wp_mask = torch.zeros(N_WP)
+        wps = torch.zeros(N_WP, 4)   # 路点缓存 (x,y,sin,cos)
+        wp_mask = torch.zeros(N_WP)   # 有效路点掩码
         for i, w in enumerate(s["waypoints"]):
             if w["valid"]:
-                wps[i] = torch.tensor([w["x"], w["y"], w["sin"], w["cos"]])
+                wps[i] = torch.tensor([w["x"], w["y"], w["sin"], w["cos"]])   # (x,y,sin,cos)
                 wp_mask[i] = 1.0
 
         return {
@@ -87,16 +87,16 @@ class VLNDataset(Dataset):
             "image_grid_thw": inp["image_grid_thw"],    # (3,3)
             "goal": goal, "goal_mask": goal_mask,
             "wps": wps, "wp_mask": wp_mask,
-            "mode": torch.tensor(MODE2ID[s["mode"]]),
+            "mode": torch.tensor(MODE2ID[s["mode"]]),   # 三分类 id
         }
 
 
 def collate(batch, pad_id):
-    max_len = max(b["input_ids"].size(0) for b in batch)
+    max_len = max(b["input_ids"].size(0) for b in batch)   # 批内最长序列
 
-    def pad(t, n, fill=0):
+    def pad(t, n, fill=0):   # 右 padding 到统一长度 n
         out = torch.full((n,), fill, dtype=t.dtype)
-        out[: t.size(0)] = t
+        out[: t.size(0)] = t   # 左侧填内容，右侧补 fill
         return out
 
     return {

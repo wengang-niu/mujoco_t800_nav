@@ -19,13 +19,13 @@ def load_policy(ckpt, device="cuda"):
     model.load_state_dict(torch.load(ckpt, map_location="cpu"), strict=False)
     model.to(device)
     model.eval()
-    processor = AutoProcessor.from_pretrained(MODEL_PATH)
+    processor = AutoProcessor.from_pretrained(MODEL_PATH)   # 与训练同 processor：模板/尺寸一致
     return model, processor
 
 
 def _build_inputs(processor, imgs, instruction, device):
     """3 帧 + 指令 → 模型输入张量（已搬设备）。imgs 可为 PIL 或 numpy 帧列表。"""
-    imgs = [im if isinstance(im, Image.Image) else Image.fromarray(im) for im in imgs]
+    imgs = [im if isinstance(im, Image.Image) else Image.fromarray(im) for im in imgs]   # numpy 帧转 PIL（兼容两种输入）
     msgs = [{"role": "user", "content":
              [{"type": "image", "image": im} for im in imgs] +
              [{"type": "text", "text": instruction}]}]

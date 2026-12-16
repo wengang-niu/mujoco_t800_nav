@@ -14,7 +14,7 @@ import torch.nn as nn
 from data_gen.gen_data import WAYPOINT_LOOKAHEAD
 
 HIDDEN = 2560          # Qwen3-VL-4B text_config.hidden_size
-TRUNK = 512
+TRUNK = 512          # 躯干/头公共特征维
 N_WP = len(WAYPOINT_LOOKAHEAD)   # 5 个路点（与 gen_data 常量单一来源）
 
 
@@ -26,7 +26,7 @@ class VLNNavModel(nn.Module):
         self.trunk = nn.Sequential(
             nn.Linear(HIDDEN, TRUNK), nn.GELU(),
             nn.Linear(TRUNK, TRUNK), nn.GELU(),
-        ).to(dev)
+        ).to(dev)   # 共享 MLP 躯干（三头共用）
         self.goal_head = nn.Linear(TRUNK, 2).to(dev)               # (u,v) 归一化
         self.waypoint_head = nn.Linear(TRUNK, N_WP * 4).to(dev)    # 5×(x,y,sin,cos)
         self.mode_head = nn.Linear(TRUNK, 3).to(dev)               # move/search/stop
@@ -41,7 +41,7 @@ class VLNNavModel(nn.Module):
         out = self.base(input_ids=input_ids, attention_mask=attention_mask,
                         pixel_values=pixel_values, image_grid_thw=image_grid_thw,
                         mm_token_type_ids=mm_token_type_ids,
-                        output_hidden_states=True)
+                        output_hidden_states=True)   # 基座前向：取全部层 hidden_states
         h = self._last_token(out.hidden_states[-1], attention_mask)   # (B, HIDDEN) bf16
         h = h.float()                                  # 头用 fp32 提高回归精度
         z = self.trunk(h)

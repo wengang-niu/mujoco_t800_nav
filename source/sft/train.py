@@ -35,15 +35,15 @@ WAYPOINT_WEIGHTS = [1.0, 0.6, 0.4, 0.25, 0.15]
 
 def build_model():
     base = Qwen3VLForConditionalGeneration.from_pretrained(
-        MODEL_PATH, torch_dtype=torch.bfloat16, device_map="auto")
+        MODEL_PATH, torch_dtype=torch.bfloat16, device_map="auto")   # 基座 bf16 + 自动分布
     base.model.visual.requires_grad_(False)   # 冻结视觉编码器
-    base.config.use_cache = False
-    base.enable_input_require_grads()
-    base.gradient_checkpointing_enable()
+    base.config.use_cache = False   # 训练不生成：关 KV 缓存省显存
+    base.enable_input_require_grads()   # 梯度检查点需要输入也持有梯度
+    base.gradient_checkpointing_enable()   # 重算激活省显存
     lora = LoraConfig(
         r=64, lora_alpha=128, lora_dropout=0.05,
         target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
-                        "gate_proj", "up_proj", "down_proj"],
+                        "gate_proj", "up_proj", "down_proj"],   # LLM 注意力+MLP 投影层
         bias="none", task_type="CAUSAL_LM",
     )
     peft_model = get_peft_model(base, lora)
@@ -53,7 +53,7 @@ def build_model():
 
 def save_ckpt(model, path):
     trainable_sd = {k: v for k, v in model.state_dict().items()
-                    if k in {n for n, p in model.named_parameters() if p.requires_grad}}
+                    if k in {n for n, p in model.named_parameters() if p.requires_grad}}   # 只存可训练参数（LoRA+头，省盘）
     torch.save(trainable_sd, path)
 
 
@@ -77,16 +77,16 @@ def evaluate(model, val_dl, device, goal_crit, mode_crit, weights, max_batches=3
     gsum = wsum = msum = total = correct = 0
     for bi, b in enumerate(val_dl):
         if bi >= max_batches:
-            break
+            break   # 只取前 N 批（控制评测时长）
         b = {k: v.to(device) for k, v in b.items()}
         goal, wp, mode = model(b["input_ids"], b["attention_mask"],
                                b["pixel_values"], b["image_grid_thw"], b["mm_token_type_ids"])
-        gsum += (goal_crit(goal, b["goal"]).sum(-1) * b["goal_mask"]).sum().item()
-        wsum += (waypoint_loss(wp, b["wps"], b["wp_mask"], weights) * mode.size(0)).item()
-        msum += (mode_crit(mode, b["mode"]) * mode.size(0)).item()
-        total += mode.size(0)
-        correct += (mode.argmax(-1) == b["mode"]).sum().item()
-    model.train()
+        gsum += (goal_crit(goal, b["goal"]).sum(-1) * b["goal_mask"]).sum().item()   # goal 损失（仅有效目标计损）
+        wsum += (waypoint_loss(wp, b["wps"], b["wp_mask"], weights) * mode.size(0)).item()   # 路点损失（×B 还原为和）
+        msum += (mode_crit(mode, b["mode"]) * mode.size(0)).item()   # mode 交叉熵（×B 还原为和）
+        total += mode.size(0)   # 累计样本数
+        correct += (mode.argmax(-1) == b["mode"]).sum().item()   # mode 预测正确数
+    model.train()   # 恢复训练模式
     return {"goal": gsum / max(total, 1), "wp": wsum / max(total, 1),
             "mode": msum / max(total, 1), "mode_acc": correct / max(total, 1)}
 
@@ -108,7 +108,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
-    torch.manual_seed(args.seed)
+    torch.manual_seed(args.seed)   # 复现：固定采样/初始化
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
 
@@ -119,56 +119,56 @@ def main():
 
     train_ds = VLNDataset(train_samples, processor, args.img_root)
     val_ds = VLNDataset(val_samples, processor, args.img_root)
-    pad_id = processor.tokenizer.pad_token_id
+    pad_id = processor.tokenizer.pad_token_id   # 右 padding 的 pad id
     train_dl = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True,
-                          collate_fn=lambda b: collate(b, pad_id), num_workers=4)
+                          collate_fn=lambda b: collate(b, pad_id), num_workers=4)   # 训练集（洗牌）
     val_dl = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False,
-                        collate_fn=lambda b: collate(b, pad_id), num_workers=4)
+                        collate_fn=lambda b: collate(b, pad_id), num_workers=4)   # 验证集（不洗牌）
 
     model = build_model()
     if args.resume:
-        model.load_state_dict(torch.load(args.resume, map_location="cpu"), strict=False)
+        model.load_state_dict(torch.load(args.resume, map_location="cpu"), strict=False)   # 热启动：缺键不报错
         print(f"warm-start from {args.resume}")
     model.train()
 
-    lora_params = [p for n, p in model.named_parameters() if "base" in n and p.requires_grad]
-    head_params = [p for n, p in model.named_parameters() if "base" not in n and p.requires_grad]
+    lora_params = [p for n, p in model.named_parameters() if "base" in n and p.requires_grad]   # LoRA 参数（名字含 base）
+    head_params = [p for n, p in model.named_parameters() if "base" not in n and p.requires_grad]   # 回归/分类头参数
     opt = torch.optim.AdamW([
         {"params": lora_params, "lr": args.lr_lora},
         {"params": head_params, "lr": args.lr_head},
-    ])
+    ])   # 双参数组：LoRA 与头不同 lr
 
     # cosine 衰减：每个参数组从各自初始 lr 衰减到 lr_min
-    steps_per_epoch = math.ceil(len(train_ds) / args.batch_size)
+    steps_per_epoch = math.ceil(len(train_ds) / args.batch_size)   # 每 epoch 批数（向上取整）
     total_steps = steps_per_epoch * args.epochs
     if args.max_steps:
         total_steps = min(total_steps, args.max_steps)
-    scheduler = CosineAnnealingLR(opt, T_max=total_steps, eta_min=args.lr_min)
+    scheduler = CosineAnnealingLR(opt, T_max=total_steps, eta_min=args.lr_min)   # 每组 lr 各自衰减到 lr_min
     print(f"cosine lr: {total_steps} steps, 头 {args.lr_head}→{args.lr_min}, "
           f"LoRA {args.lr_lora}→{args.lr_min}")
 
-    goal_crit = nn.MSELoss(reduction="none")
-    mode_crit = nn.CrossEntropyLoss()
-    weights = torch.tensor(WAYPOINT_WEIGHTS, device="cuda")
+    goal_crit = nn.MSELoss(reduction="none")   # 逐元素 MSE，配 goal_mask 加权
+    mode_crit = nn.CrossEntropyLoss()   # 三分类交叉熵（logits 直接输入）
+    weights = torch.tensor(WAYPOINT_WEIGHTS, device="cuda")   # 路点加权（近重远轻）
 
     device = "cuda"
     step = 0
-    log = []
+    log = []   # 训练曲线（loss/lr/val）
     for _ in range(args.epochs):
         for b in train_dl:
-            b = {k: v.to(device) for k, v in b.items()}
+            b = {k: v.to(device) for k, v in b.items()}   # 整批搬设备
             goal, wp, mode = model(b["input_ids"], b["attention_mask"],
                                    b["pixel_values"], b["image_grid_thw"],
                                    b["mm_token_type_ids"])
-            g_loss = (goal_crit(goal, b["goal"]).sum(-1) * b["goal_mask"]).mean()
-            w_loss = waypoint_loss(wp, b["wps"], b["wp_mask"], weights)
-            m_loss = mode_crit(mode, b["mode"])
-            loss = g_loss + w_loss + m_loss
+            g_loss = (goal_crit(goal, b["goal"]).sum(-1) * b["goal_mask"]).mean()   # goal 均方误差（仅有效目标计损）
+            w_loss = waypoint_loss(wp, b["wps"], b["wp_mask"], weights)   # 加权路点回归损失
+            m_loss = mode_crit(mode, b["mode"])   # mode 分类交叉熵
+            loss = g_loss + w_loss + m_loss   # 三项等权相加
 
             opt.zero_grad()
             loss.backward()
             opt.step()
-            scheduler.step()
+            scheduler.step()   # 每步衰减 lr
             step += 1
 
             if step % 10 == 0:
@@ -189,8 +189,8 @@ def main():
         if args.max_steps and step >= args.max_steps:
             break
 
-    save_ckpt(model, out / "model.pt")
-    (out / "log.json").write_text(json.dumps(log, indent=2))
+    save_ckpt(model, out / "model.pt")   # 训练结束存最终权重
+    (out / "log.json").write_text(json.dumps(log, indent=2))   # 训练曲线落盘
     print(f"saved -> {out}/model.pt, steps={step}")
 
 

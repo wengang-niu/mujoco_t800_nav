@@ -93,19 +93,19 @@ def evaluate(model, val_dl, device, goal_crit, mode_crit, weights, max_batches=3
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--samples", type=pathlib.Path, required=True)
-    ap.add_argument("--img_root", type=pathlib.Path, required=True)
-    ap.add_argument("--out", type=pathlib.Path, default=RUNS_DIR / "v2")
-    ap.add_argument("--batch_size", type=int, default=8)
-    ap.add_argument("--lr_lora", type=float, default=1e-4)
-    ap.add_argument("--lr_head", type=float, default=1e-3)
-    ap.add_argument("--lr_min", type=float, default=1e-5)
-    ap.add_argument("--epochs", type=int, default=1)
-    ap.add_argument("--max_steps", type=int, default=0)
-    ap.add_argument("--save_every", type=int, default=500)
-    ap.add_argument("--eval_every", type=int, default=500)
+    ap.add_argument("--samples", type=pathlib.Path, required=True)   # 训练样本 jsonl（含图像名与标签）
+    ap.add_argument("--img_root", type=pathlib.Path, required=True)   # 图像根目录
+    ap.add_argument("--out", type=pathlib.Path, default=RUNS_DIR / "v2")   # 输出目录（checkpoint/log）
+    ap.add_argument("--batch_size", type=int, default=8)   # 批大小
+    ap.add_argument("--lr_lora", type=float, default=1e-4)   # LoRA 初始学习率
+    ap.add_argument("--lr_head", type=float, default=1e-3)   # 头（回归/分类）初始学习率
+    ap.add_argument("--lr_min", type=float, default=1e-5)   # cosine 衰减下限
+    ap.add_argument("--epochs", type=int, default=1)   # 训练轮数
+    ap.add_argument("--max_steps", type=int, default=0)   # 0=不限制，跑满 epochs
+    ap.add_argument("--save_every", type=int, default=500)   # 每 N 步存 checkpoint
+    ap.add_argument("--eval_every", type=int, default=500)   # 每 N 步验证
     ap.add_argument("--resume", type=pathlib.Path, default=None)   # 热启动 checkpoint
-    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seed", type=int, default=0)   # 随机种子（复现）
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)   # 复现：固定采样/初始化

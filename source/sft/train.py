@@ -6,7 +6,7 @@
   3. 逐样本归一化：每样本按自己的有效路点数归一，再对样本平均
 
 运行：python source/sft/train.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
-      --out data/runs/v2 --batch_size 8 --epochs 1
+      --out data/runs/sft --batch_size 8 --epochs 1
 """
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--samples", type=pathlib.Path, required=True)   # 训练样本 jsonl（含图像名与标签）
     ap.add_argument("--img_root", type=pathlib.Path, required=True)   # 图像根目录
-    ap.add_argument("--out", type=pathlib.Path, default=RUNS_DIR / "v2")   # 输出目录（checkpoint/log）
+    ap.add_argument("--out", type=pathlib.Path, default=RUNS_DIR / "sft")   # 输出目录（checkpoint/log）
     ap.add_argument("--batch_size", type=int, default=8)   # 批大小
     ap.add_argument("--lr_lora", type=float, default=1e-4)   # LoRA 初始学习率
     ap.add_argument("--lr_head", type=float, default=1e-3)   # 头（回归/分类）初始学习率

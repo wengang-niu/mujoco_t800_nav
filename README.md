@@ -43,7 +43,7 @@
 | | 规格 |
 |---|---|
 | 机器人 | T800 人形，25 关节（行走策略驱动 22 主动关节），浮基高约 1.02m；MNN 行走策略 100Hz |
-| 场地 | `mujoco/nav/nav_v1.xml`，16×12m 四墙空地 |
+| 场地 | `mujoco/nav/nav.xml`，16×12m 四墙空地 |
 | 物体 | 4 个：正方体/三角锥/圆球/圆柱 × 红/蓝/橙/绿，**随机双射**；物体-物体 ≥2m、离墙 ≥0.7m |
 | 观测 | 头部相机 512×384（32 的倍数，匹配 Qwen3-VL 网格），3 帧历史、帧间距 0.3m |
 | 指令 | 「请走到{颜色}的{形状}旁边。」 |
@@ -69,7 +69,7 @@
 
 | 阶段 | 闭环 SR（16 ep） | 说明 |
 |---|---|---|
-| SFT（`model/vlm/sft_v3/ckpt_step1000.pt`） | 62.5% | 走偏 + 远目标 |
+| SFT（`model/vlm/sft/ckpt_step1000.pt`） | 62.5% | 走偏 + 远目标 |
 | **DAgger**（`model/vlm/dagger/model.pt`，两轮迭代） | **87.5%** | 超过 80% 验收目标；剩余失败全是远目标（12m+） |
 
 离线指标（SFT，test 500 样本）：mode 准确率 **98.8%**、waypoint 米制误差 x 0.12m / y 0.21m、goal 像素中位误差 39.6px。
@@ -99,7 +99,7 @@ conda activate t800                                   # 唯一环境（含全部
 python source/data_gen/preview.py --out_dir data/out_smoke --n_samples 20
 # 2. 离线评测（SFT 基线 ckpt）
 python source/sft/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
-    --ckpt model/vlm/sft_v3/ckpt_step1000.pt --split test --n 500
+    --ckpt model/vlm/sft/ckpt_step1000.pt --split test --n 500
 # 3. 闭环评测（DAgger 最终 ckpt，机器人真走）
 python source/deploy/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16
 ```
@@ -111,7 +111,7 @@ python source/deploy/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episode
 ├── README.md            # 本文件
 ├── requirements.txt     # 依赖（按 t800 环境实测版本锁定）
 ├── config/              # 预留：独立配置文件（机器人配置在 mujoco/t800.yaml）
-├── mujoco/              # MuJoCo 模型：t800.yaml + 机器人 t800 模型 + nav_v1 导航场景
+├── mujoco/              # MuJoCo 模型：t800.yaml + 机器人 t800 模型 + nav 导航场景
 ├── model/               # 模型文件：行走策略 .mnn、Qwen3-VL 基座（符号链接）、VLM ckpt
 ├── doc/                 # 唯一教程 tutorial.md + 三篇论文 PDF + 示意图/评测 GIF
 ├── source/              # 全部代码（见下）
@@ -139,6 +139,6 @@ python source/deploy/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episode
 | 文件 | 大小 | 来源 |
 |---|---|---|
 | `model/vlm/dagger/model.pt` | 535M | DAgger 最终 ckpt（**本地保留、不入库**，可由 `dagger.py` 重训得到或自行拷贝） |
-| `model/vlm/sft_v3/ckpt_step1000.pt` | 535M | SFT 基线 ckpt（**本地保留、不入库**，可由 `train.py` 重训得到） |
+| `model/vlm/sft/ckpt_step1000.pt` | 535M | SFT 基线 ckpt（**本地保留、不入库**，可由 `train.py` 重训得到（默认写到 `data/runs/sft/`，再拷贝到此处）或自行拷贝） |
 | `model/t800_260618_165257_30000.mnn` | 4.1M | T800 行走策略（入库，跑机器人必需） |
 | `model/Qwen3-VL-4B-Instruct` | 8.3G | 基座权重（入库的是符号链接 → /home/root123/models；其他机器可用环境变量 `VLN_MODEL_PATH` 指向自己的权重） |

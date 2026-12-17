@@ -7,7 +7,7 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[2]     # 工程根（本文件位于 <根>/source/common/）
 
 # ---- 模型与场景 ----
-NAV_XML = ROOT / "mujoco" / "nav" / "nav_v1.xml"            # VLN 导航场景（16×12m + 4 物体）
+NAV_XML = ROOT / "mujoco" / "nav" / "nav.xml"            # VLN 导航场景（16×12m + 4 物体）
 # Qwen3-VL 基座权重：默认 model/ 下的符号链接（→ /home/root123/models），可用环境变量覆盖
 MODEL_PATH = pathlib.Path(os.environ.get("VLN_MODEL_PATH",
                                          str(ROOT / "model" / "Qwen3-VL-4B-Instruct")))

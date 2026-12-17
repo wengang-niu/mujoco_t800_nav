@@ -1,6 +1,6 @@
 """录视频：跑一个较长的成功 episode（目标距离 4~7m），用俯视相机录成 mp4。
 
-运行：python source/viz/record_video.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out data/viz_success/video.mp4
+运行：python source/viz/record_video.py --ckpt model/vlm/sft/ckpt_step1000.pt --out data/viz_success/video.mp4
 """
 from __future__ import annotations
 

@@ -20,7 +20,7 @@ from common.paths import NAV_XML
 
 
 class NavWalker(Walker):
-    """nav_v1 场景里的可走路机器人：物理步进 + 物体摆放 + 头部相机。"""
+    """nav 场景里的可走路机器人：物理步进 + 物体摆放 + 头部相机。"""
 
     def __init__(self, width=512, height=384):
         cfg = load_config()

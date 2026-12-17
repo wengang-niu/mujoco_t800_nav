@@ -3,7 +3,7 @@
 需要本机有显示器（viewer 是 GUI）。运行后 viewer 会弹出，机器人边"思考"（VLM 推理，会停一下）边走向目标。
 viewer 里可切相机：左侧 Rendering 面板把 Camera 选到 head（第一视角）或 topdown（俯视）。
 
-运行：python source/viz/watch_demo.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt
+运行：python source/viz/watch_demo.py --ckpt model/vlm/sft/ckpt_step1000.pt
 """
 from __future__ import annotations
 

@@ -3,7 +3,7 @@
 一次迭代的用法（DAgger 循环，多轮重复）：
   1. python source/dagger/collect.py --ckpt <旧ckpt> --out_dir data/dagger_data --n_episodes N    # 采集
   2. python source/dagger/dagger.py --base data/out_50k --dagger data/dagger_data \
-       --out data/runs/dagger --resume model/vlm/sft_v3/ckpt_step1000.pt --max_steps 2000   # 合并+重训
+       --out data/runs/dagger --resume model/vlm/sft/ckpt_step1000.pt --max_steps 2000   # 合并+重训
   3. 用新 ckpt 回到第 1 步，继续下一轮
 """
 from __future__ import annotations
@@ -53,7 +53,7 @@ def main():
     ap.add_argument("--out", type=pathlib.Path, default=RUNS_DIR / "dagger")
     ap.add_argument("--batch_size", type=int, default=8)
     ap.add_argument("--epochs", type=int, default=1)
-    ap.add_argument("--resume", type=pathlib.Path, default=ROOT / "model" / "vlm" / "sft_v3" / "ckpt_step1000.pt")
+    ap.add_argument("--resume", type=pathlib.Path, default=ROOT / "model" / "vlm" / "sft" / "ckpt_step1000.pt")
     ap.add_argument("--max_steps", type=int, default=0)
     args = ap.parse_args()
 

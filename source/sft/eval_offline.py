@@ -1,7 +1,7 @@
 """离线评测：在 test 集上算 goal 像素误差 / mode 准确率 / waypoint 误差。
 
 运行：python source/sft/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
-      --ckpt model/vlm/sft_v3/ckpt_step1000.pt --split test --n 500
+      --ckpt model/vlm/sft/ckpt_step1000.pt --split test --n 500
 """
 from __future__ import annotations
 

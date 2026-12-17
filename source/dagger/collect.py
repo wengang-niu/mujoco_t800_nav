@@ -9,7 +9,7 @@
 样本格式与 gen_data 的 samples.jsonl 一致（split="train"、meta.expert=True），可直接喂 train.py 回灌。
 
 运行：
-  python source/dagger/collect.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out_dir data/dagger_data --n_episodes 20
+  python source/dagger/collect.py --ckpt model/vlm/sft/ckpt_step1000.pt --out_dir data/dagger_data --n_episodes 20
   python source/dagger/collect.py --expert --out_dir data/dagger_data --n_episodes 30
 """
 from __future__ import annotations

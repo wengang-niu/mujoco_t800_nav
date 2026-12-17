@@ -1,4 +1,4 @@
-<mujoco model="nav_v1">
+<mujoco model="nav">
     <!-- VLN 导航场景：16×12m 空地 + 4 墙 + 4 个可随机摆放物体。
          robot 在前：freejoint 在 qpos[0:7]（与 source/walker.py 假设一致）。
          物体 4 个 body，每个 body 内放 4 种形状候选 geom，运行时只保留一种形状、

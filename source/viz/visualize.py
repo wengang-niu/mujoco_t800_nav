@@ -1,6 +1,6 @@
 """可视化：跑一个成功 episode（目标距离 ≤6m），画俯视轨迹图 + 关键帧。
 
-运行：python source/viz/visualize.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out data/viz_success
+运行：python source/viz/visualize.py --ckpt model/vlm/sft/ckpt_step1000.pt --out data/viz_success
 """
 from __future__ import annotations
 

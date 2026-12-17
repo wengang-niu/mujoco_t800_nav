@@ -12,7 +12,7 @@ from PIL import Image
 
 from common.paths import NAV_XML
 
-SCENE_PATH = NAV_XML   # 导航场景（mujoco/nav/nav_v1.xml），路径唯一来源在 paths.py
+SCENE_PATH = NAV_XML   # 导航场景（mujoco/nav/nav.xml），路径唯一来源在 paths.py
 
 # 形状（geom 后缀）与中文名
 SHAPES = ["box", "tetra", "sphere", "cyl"]
@@ -57,7 +57,7 @@ def quat_to_rot(q):
 
 
 class NavEnv:
-    """nav_v1 场景的读写封装。机器人 + 4 物体（4 形状候选 geom，运行时隐藏 3 个）。"""
+    """nav 场景的读写封装。机器人 + 4 物体（4 形状候选 geom，运行时隐藏 3 个）。"""
 
     def __init__(self, width: int = 512, height: int = 384):
         # 512×384：32 的倍数，匹配 Qwen3-VL 的 patch16×merge2=32px 网格，避免处理器缩放

@@ -41,7 +41,7 @@
 
   | 文件 | 大小 | 用途 |
   |---|---|---|
-  | `model/vlm/sft/ckpt_step1000.pt` | 535M | SFT 基线（本地保留、不入库，可由 `sft/train.py` 重训得到（默认写到 `data/runs/sft/`，再拷贝到此处）或自行拷贝） |
+  | `model/vlm/sft_v3/ckpt_step1000.pt` | 535M | SFT 基线（本地保留、不入库，可由 `sft/train.py` 重训得到） |
   | `model/vlm/dagger/model.pt` | 535M | DAgger 最终模型（本地保留、不入库，可由 `dagger/dagger.py` 重训得到） |
   | `model/t800_260618_165257_30000.mnn` | 4.1M | T800 22 关节行走策略（MNN 推理，入库） |
 
@@ -71,7 +71,7 @@
 | 目录 | 内容 |
 |---|---|
 | `config/` | 预留：独立配置文件（机器人配置见 `mujoco/t800.yaml`） |
-| `mujoco/` | `t800.yaml`（机器人配置）、`t800.xml` + `robot/`（T800 模型与 meshes/texture）、`scene/`（仓库场景）、`nav/`（本项目导航场景 `nav.xml` + 三角锥 mesh） |
+| `mujoco/` | `t800.yaml`（机器人配置）、`t800.xml` + `robot/`（T800 模型与 meshes/texture）、`scene/`（仓库场景）、`nav/`（本项目导航场景 `nav_v1.xml` + 三角锥 mesh） |
 | `model/` | 行走策略 `.mnn`、Qwen3-VL 基座（符号链接）、`vlm/` 下 SFT/DAgger 关键 ckpt |
 | `doc/` | 本教程 + `papers/` 三篇论文 PDF + `images/` 示意图 + `eval_gifs/` 评测动图 |
 | `source/` | 全部代码（见下表） |
@@ -119,7 +119,7 @@
 
 ### 2.2 场景与物体
 
-- 场地：`mujoco/nav/nav.xml`，16×12m 四墙空地（墙 x=±8、y=±6），include T800 机器人模型。
+- 场地：`mujoco/nav/nav_v1.xml`，16×12m 四墙空地（墙 x=±8、y=±6），include T800 机器人模型。
 - 4 个物体：形状 {box, 三角锥(自定义 OBJ mesh，MuJoCo 无 cone 原语), sphere, cylinder}；
   颜色 {红, 蓝, 橙, 绿}；**形状与颜色随机双射**（每集重排）。
 - 采样约束（拒绝采样）：物体-物体 ≥2m、机器人-物体 ≥1.5m、离墙 ≥0.7m；**A* 可达性检查**（无解重采）。
@@ -237,10 +237,10 @@ goal 重投影误差 max 1.0px；随机抽 60 个有效 goal 色相匹配命中 
 
 ```bash
 python source/sft/train.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
-    --out data/runs/sft --batch_size 8 --epochs 1
+    --out data/runs/v2 --batch_size 8 --epochs 1
 # 离线评测（test 集）
 python source/sft/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
-    --ckpt model/vlm/sft/ckpt_step1000.pt --split test --n 500
+    --ckpt model/vlm/sft_v3/ckpt_step1000.pt --split test --n 500
 ```
 
 ### 4.3 实验演进（v1 → v2 → v3）
@@ -293,7 +293,7 @@ v3 训练曲线（val，每 500 步）：
 ### 5.1 NavWalker（`nav_walker.py`）
 
 把 `walker.py` 的「观测→MNN 策略→PD→mj_step」物理步进接到 nav 场景上：
-加载 `mujoco/nav/nav.xml`（include T800）+ 行走策略 `.mnn`；叠加上物体摆放、头相机投影与可见性判据
+加载 `mujoco/nav/nav_v1.xml`（include T800）+ 行走策略 `.mnn`；叠加上物体摆放、头相机投影与可见性判据
 （与 `vln_env.py` 同款）；另加**摔倒兜底**（高度 <0.85 原地重站，保留当前位置朝向）。
 
 ### 5.2 控制器（`controller.py`，实测约定）
@@ -312,7 +312,7 @@ v3 训练曲线（val，每 500 步）：
 成功 = 最后决策是 stop 且终点距目标 ≤1m 且无碰撞（撞墙按 |x|>7.8 或 |y|>5.8 简化判）。
 
 ```bash
-python source/deploy/closed_loop.py --ckpt model/vlm/sft/ckpt_step1000.pt --n_episodes 16   # SFT
+python source/deploy/closed_loop.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --n_episodes 16   # SFT
 python source/deploy/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16           # DAgger
 python source/deploy/closed_loop.py --ckpt ... --max_target_dist 6                             # 近目标对照
 ```
@@ -362,11 +362,11 @@ DAgger 让**当前策略闭环跑、专家对策略实际访问到的状态打�
 
 ```bash
 # 1. 采集（用当前最优 ckpt；split 标 train）
-python source/dagger/collect.py --ckpt model/vlm/sft/ckpt_step1000.pt \
+python source/dagger/collect.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt \
     --out_dir data/dagger_data --n_episodes 30
 # 2. 合并 + 热启动重训（merge 会把 dagger 帧拷进 base、样本累计追加到 samples_dagger.jsonl）
 python source/dagger/dagger.py --base data/out_50k --dagger data/dagger_data \
-    --out data/runs/dagger --resume model/vlm/sft/ckpt_step1000.pt --max_steps 2000
+    --out data/runs/dagger --resume model/vlm/sft_v3/ckpt_step1000.pt --max_steps 2000
 # 3. 闭环评测
 python source/deploy/closed_loop.py --ckpt data/runs/dagger/model.pt --n_episodes 16
 # 4. 用新 ckpt 回到第 1 步（下一轮）
@@ -546,15 +546,15 @@ python source/data_gen/gen_data.py --target_samples 50000 --out_dir data/out_50k
 python source/data_gen/preview.py --out_dir data/out_smoke --n_samples 200
 # 训练 / 离线评测
 python source/sft/train.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
-    --out data/runs/sft --batch_size 8 --epochs 1
+    --out data/runs/v2 --batch_size 8 --epochs 1
 python source/sft/eval_offline.py --samples data/out_50k/samples.jsonl --img_root data/out_50k \
-    --ckpt model/vlm/sft/ckpt_step1000.pt --split test --n 500
+    --ckpt model/vlm/sft_v3/ckpt_step1000.pt --split test --n 500
 # 闭环评测
 python source/deploy/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16
 # DAgger 一轮：采集 → 合并重训 → 评测（循环）
-python source/dagger/collect.py --ckpt model/vlm/sft/ckpt_step1000.pt --out_dir data/dagger_data --n_episodes 30
+python source/dagger/collect.py --ckpt model/vlm/sft_v3/ckpt_step1000.pt --out_dir data/dagger_data --n_episodes 30
 python source/dagger/dagger.py --base data/out_50k --dagger data/dagger_data --out data/runs/dagger \
-    --resume model/vlm/sft/ckpt_step1000.pt --max_steps 2000
+    --resume model/vlm/sft_v3/ckpt_step1000.pt --max_steps 2000
 # 可视化
 python source/viz/record_eval_video.py --ckpt model/vlm/dagger/model.pt       # 16 集第一视角标注视频
 python source/viz/visualize.py --ckpt model/vlm/dagger/model.pt               # 成功案例轨迹图+关键帧

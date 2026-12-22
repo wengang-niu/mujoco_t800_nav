@@ -7,53 +7,23 @@
 ![闭环SR](https://img.shields.io/badge/%E9%97%AD%E7%8E%AF_SR-87.5%25-brightgreen)
 ![Qwen3-VL](https://img.shields.io/badge/Qwen3--VL--4B-LoRA-purple)
 
-[![成功案例：请走到红色的圆球旁边（终点误差 0.41m）](doc/eval_gifs/ep11_OK_0.41m.gif)](doc/eval_gifs/ep11_OK_0.41m.gif)
+## 简介
 
-*成功案例：第一视角 3 帧观测 + 指令 → 模型输出 Goal 像素（红十字）+ 5 个路点（蓝圈）+ mode，机器人真走停到目标旁。*
+一个**可运行、可评测、可复现**的视觉语言导航（VLN）项目：众擎 **T800 人形机器人**在 MuJoCo 仿真里，
+根据一句中文指令（如「请走到蓝色的圆柱旁边」）找到指定物体并走到它旁边，空地域闭环成功率 **87.5%**
+（ObjectNav 口径：输出 stop 且终点距目标 ≤1m），并已迁移到真实家具家庭场景（客厅域 SR 50%，DAgger 迭代中）。
 
----
+- **模型**：Qwen3-VL-4B-Instruct（冻结视觉 + LoRA 微调 LLM）+ 轻量回归头，输出 Goal 像素 + 5 个米制路点 + mode（move/search/stop）
+- **数据**：A* 专家打标 + **DAgger** 回灌（62.5% → 87.5% 的关键杠杆）
+- **执行**：路点 → 纯几何控制器 → T800 22 关节行走策略（强化学习训练）在仿真里真走
+- **场景**：空地（16×12m 合成物体）与真实家具家庭客厅（MolmoSpaces），见 [场景测试](#场景测试)
 
-## 📖 简介
+## 方案
 
-一个**可运行、可评测、可复现**的视觉语言导航（VLN）小项目：机器人在 16×12m 的 MuJoCo 仿真场地里，
-根据一句中文指令（如「请走到蓝色的圆柱旁边」）找到指定物体并走到它旁边，成功率 **87.5%**
-（ObjectNav 口径：输出 stop 且终点距目标 ≤1m）。
-
-- 模型：**Qwen3-VL-4B-Instruct**（冻结视觉 + LoRA 微调 LLM）+ 轻量回归头，输出 Goal 像素 + 5 个米制路点 + mode（move/search/stop）
-- 数据：A* 专家打标 + **DAgger** 回灌（62.5% → 87.5% 的关键杠杆）
-- 执行：路点 → 纯几何控制器 → T800 22 关节行走策略在仿真里真走
-
-## 🏠 环境与机器人
-
-| ![T800 机器人在导航场景中（3/4 视角）](doc/images/t800_showcase.png) | ![导航场地俯视图（16×12m，4 物体 + 机器人居中）](doc/images/arena_topdown.png) |
-|---|---|
-| *T800 人形机器人（25 关节，22 主动），场地 16×12m，4 个形状×颜色随机双射的物体* | *俯视：机器人站在场地中心，四角各一个物体（红正方体/蓝圆柱/绿圆球/橙三角锥）* |
-
-机器人第一视角（head 相机，512×384，光轴前下视约 40°——模型的所有观测都来自这里）：
-
-![机器人第一视角：模型看到的 3 帧观测](doc/images/robot_eye_view.png)
-
-训练样本长这样（`preview.py` 抽检图）：左 = 当前帧标注（**红十字 = Goal 像素标签**、**蓝圈 1–5 = 5 个路点**、
-左下角黄/青箭头 = 像素轴 u→/v↓），右 = 信息面板（指令 / 像素与米制坐标 / mode / 距离 / 可见性）。
-
-| ![move：远目标（可见，9.8m）](doc/images/sample_move_far.png) | ![move：接近目标（可见，2.0m）](doc/images/sample_move_near.png) | ![search：目标不可见，转向寻找（7.6m）](doc/images/sample_search.png) | ![stop：到站停车（0.7m）](doc/images/sample_stop.png) |
-|---|---|---|---|
-| *move：目标在视野内，沿路点行进* | *move：接近目标* | *search：目标不可见，原地转向寻找* | *stop：到站停车* |
-
-| | 规格 |
-|---|---|
-| 机器人 | T800 人形，25 关节（行走策略驱动 22 主动关节），浮基高约 1.02m；MNN 行走策略 100Hz |
-| 场地 | `mujoco/nav/nav.xml`，16×12m 四墙空地 |
-| 物体 | 4 个：正方体/三角锥/圆球/圆柱 × 红/蓝/橙/绿，**随机双射**；物体-物体 ≥2m、离墙 ≥0.7m |
-| 观测 | 头部相机 512×384（32 的倍数，匹配 Qwen3-VL 网格），3 帧历史、帧间距 0.3m |
-| 指令 | 「请走到{颜色}的{形状}旁边。」 |
-
-## 🧠 方法
-
-![VLN 推理链路](doc/vln_pipeline.png)
+![VLN 推理链路](doc/images/ours_pipeline.png)
 
 ```
-随机场景（4 物体）→ 中文指令 → 3 帧 RGB 观测
+随机场景 → 中文指令 → 3 帧 RGB 观测
 → Qwen3-VL + LoRA → Goal 像素 + 5×SE(2) 路点 + mode
 → waypoint 跟随控制器（100Hz）→ MuJoCo 仿真 T800 真走
 → 滚动采新 3 帧再决策 → 到 stop / 超时 / 碰撞结束
@@ -63,35 +33,93 @@
 
 - **基座**：Qwen3-VL-4B-Instruct，冻结视觉编码器，LoRA（r=64, α=128）微调 LLM；
 - **动作头**：LLM 末层隐态 → 2 层 MLP(512, GELU) → goal(2) / waypoint(5×4) / mode(3) 三个线性头；
-- **监督**：goal MSE + 路点加权 MSE（近重远轻）+ mode CE；路点按各自 lookahead 归一化到 [-1,1]。
+- **监督**：goal MSE + 路点加权 MSE（近重远轻）+ mode CE；路点按各自 lookahead 归一化到 [-1,1]；
+- **观测**：头部相机 512×384（32 的倍数，匹配 Qwen3-VL 网格），3 帧历史、帧间距 0.3m。
 
-## 🏆 结果
+## 测试机器人：众擎 T800
 
-| 阶段 | 闭环 SR（16 ep） | 说明 |
+| ![T800 展示视角](doc/images/t800_showcase.png) | ![机器人第一视角（模型观测来源）](doc/images/robot_eye_view.png) |
+|---|---|
+| *T800 人形机器人（25 关节，22 主动）* | *head 相机 512×384，光轴前下视约 40°* |
+
+**行走策略接口**（`deploy/walker.py` 编排）：
+
+```
+观测(72) × 15 帧历史 = 状态矩阵(1083) → MNN 策略 → 动作(22) → 目标角(25) → PD × FRAME_SKIP
+```
+
+- **状态矩阵 1083 维** = 15 帧历史 × 72 维单帧观测：22 关节角偏差 + 22 关节速度 + 22 上一动作 + 3 机体角速度 + 3 重力投影（机体系）
+- **输出**：22 个主动关节的目标角增量；**执行**：PD（增益/力矩上限来自 `mujoco/t800.yaml`），每控制周期 5 个物理步（0.002s/步）
+- **位姿契约**：qpos[0:7] = freejoint（x, y, z, 四元数），随后 25 关节（关节名与 t800.yaml 一一对应）
+
+**强化学习**：行走策略为众擎官方配方（AMP，对抗运动先验）训练的成品权重
+（`model/t800_260618_165257_30000.mnn`，3 万步）——**运动控制不在本项目训练**，只作为行走底座接入。
+行走实测约束（控制器标定输入）：速度指令死区（<0.05m/s 不起步）、**停车滑行 0.08m**、**偏航指令偏移 6°**。
+
+## 场景测试
+
+### 仓库
+
+**场景介绍**：自建 16×12m 矩形场地（`mujoco/nav/nav.xml`，MuJoCo 原生几何：4 面墙 + checker 地板），
+4 个物体（正方体/圆柱/圆球/三角锥）按形状×颜色随机双射摆放——VLN 算法的首个测试场景。
+
+| ![仓库场景俯视图](doc/images/arena_topdown.png) |
+|---|
+| *俯视：机器人站在场地中心，四角各一个物体（红正方体/蓝圆柱/绿圆球/橙三角锥）* |
+
+**数据采集**（A* 专家路径 + 3 帧渲染打标；标签叠加：红十字 = goal 像素，蓝圈 1–5 = 路点投影）：
+
+| move（走向目标） | search（目标不可见，原地搜索） | stop（到达，成功半径内） |
 |---|---|---|
-| SFT（`model/vlm/sft/ckpt_step1000.pt`） | 62.5% | 走偏 + 远目标 |
-| **DAgger**（`model/vlm/dagger/model.pt`，两轮迭代） | **87.5%** | 超过 80% 验收目标；剩余失败全是远目标（12m+） |
+| ![采集-move](doc/images/sample_move_near.png) | ![采集-search](doc/images/sample_search.png) | ![采集-stop](doc/images/sample_stop.png) |
 
-离线指标（SFT，test 500 样本）：mode 准确率 **98.8%**、waypoint 米制误差 x 0.12m / y 0.21m、goal 像素中位误差 39.6px。
+**训练方法**：A* 专家打标（goal MSE + 路点加权 MSE + mode CE）→ SFT → **DAgger 回灌走偏状态**。
 
-> 注意：闭环评测存在随机浮动（torch/cuDNN 非确定性）。DAgger 复测稳定 **14/16**；SFT 历史记录 62.5%（10/16），本机复测为 81.2%（13/16）。验收口径以 DAgger 的 87.5% 为准。
+**指标**（闭环 16 ep）：
 
-## 🎬 演示（16 集闭环录屏）
+| 阶段 | SR | 说明 |
+|---|---|---|
+| SFT | 62.5% | 走偏 + 远目标 |
+| **DAgger（两轮迭代）** | **87.5%** | 超过 80% 验收目标；剩余失败全是远目标（12m+） |
 
-逐集第一视角录屏（顶部 = 指令与当前 mode；红十字 = 模型预测的 goal 像素；蓝圈 1–5 = 5 个路点投影）：
+**效果演示**（成功集第一视角：顶栏 = 指令 + mode，红十字 = goal，蓝圈 = 路点）：
 
-| | | | |
+| ep00 ✓ 0.54m | ep02 ✓ 0.53m | ep08 ✓ 0.62m | ep11 ✓ 0.41m |
 |---|---|---|---|
-| [![ep00 ✓ 0.54m](doc/eval_gifs/ep00_OK_0.54m.gif)](doc/eval_gifs/ep00_OK_0.54m.gif) | [![ep01 ✗ 3.12m](doc/eval_gifs/ep01_FAIL_3.12m.gif)](doc/eval_gifs/ep01_FAIL_3.12m.gif) | [![ep02 ✓ 0.53m](doc/eval_gifs/ep02_OK_0.53m.gif)](doc/eval_gifs/ep02_OK_0.53m.gif) | [![ep03 ✓ 0.66m](doc/eval_gifs/ep03_OK_0.66m.gif)](doc/eval_gifs/ep03_OK_0.66m.gif) |
-| [![ep04 ✓ 0.72m](doc/eval_gifs/ep04_OK_0.72m.gif)](doc/eval_gifs/ep04_OK_0.72m.gif) | [![ep05 ✗ 12.46m](doc/eval_gifs/ep05_FAIL_12.46m.gif)](doc/eval_gifs/ep05_FAIL_12.46m.gif) | [![ep06 ✓ 0.49m](doc/eval_gifs/ep06_OK_0.49m.gif)](doc/eval_gifs/ep06_OK_0.49m.gif) | [![ep07 ✓ 0.77m](doc/eval_gifs/ep07_OK_0.77m.gif)](doc/eval_gifs/ep07_OK_0.77m.gif) |
-| [![ep08 ✓ 0.62m](doc/eval_gifs/ep08_OK_0.62m.gif)](doc/eval_gifs/ep08_OK_0.62m.gif) | [![ep09 ✓ 0.58m](doc/eval_gifs/ep09_OK_0.58m.gif)](doc/eval_gifs/ep09_OK_0.58m.gif) | [![ep10 ✓ 0.74m](doc/eval_gifs/ep10_OK_0.74m.gif)](doc/eval_gifs/ep10_OK_0.74m.gif) | [![ep11 ✓ 0.41m](doc/eval_gifs/ep11_OK_0.41m.gif)](doc/eval_gifs/ep11_OK_0.41m.gif) |
-| [![ep12 ✓ 0.60m](doc/eval_gifs/ep12_OK_0.60m.gif)](doc/eval_gifs/ep12_OK_0.60m.gif) | [![ep13 ✓ 0.67m](doc/eval_gifs/ep13_OK_0.67m.gif)](doc/eval_gifs/ep13_OK_0.67m.gif) | [![ep14 ✓ 0.67m](doc/eval_gifs/ep14_OK_0.67m.gif)](doc/eval_gifs/ep14_OK_0.67m.gif) | [![ep15 ✓ 0.49m](doc/eval_gifs/ep15_OK_0.49m.gif)](doc/eval_gifs/ep15_OK_0.49m.gif) |
+| ![ep00](doc/eval_gifs/ep00_OK_0.54m.gif) | ![ep02](doc/eval_gifs/ep02_OK_0.53m.gif) | ![ep08](doc/eval_gifs/ep08_OK_0.62m.gif) | ![ep11](doc/eval_gifs/ep11_OK_0.41m.gif) |
 
-> 以上 GIF 为 DAgger 第 1 轮录制（14/16：失败 ep01 走偏、ep05 远目标）。第 2 轮后「走偏」已修复，
-> 剩余失败仅剩远目标（12m+，目标只有几像素，路点方向预测不准——属已知边界，见教程 §6.5）。
-> 原始 mp4 在 `data/eval_videos/`，重录命令：`python source/viz/record_eval_video.py --ckpt model/vlm/dagger/model.pt`。
+### 家庭
 
-## ⚡ 快速开始
+**场景介绍**：[MolmoSpaces](https://huggingface.co/datasets/allenai/molmospaces) procthor-10k
+`train_6395` 大宅的**最大客厅**（10.4×8.3m，真实 iTHOR 家具：沙发/电视柜/餐桌；4 个开口物理封口，
+机器人只在客厅内活动）。
+
+| ![客厅场景](doc/images/living_scene.png) |
+|---|
+| *客厅 3/4 视角：沙发/电视柜/餐桌真实家具，机器人出生在开阔区* |
+
+**数据采集**（`gen_data_room.py`：墙线栅格化占用图 + A* 专家路径 + 真实家具目标；标签叠加：
+红十字 = goal 像素，青圈 1–5 = 路点投影）：
+
+| move（走向目标） | search（目标被遮挡，绕行前进） | stop（到达，成功半径内） |
+|---|---|---|
+| ![采集-move](doc/images/living_collect_move.png) | ![采集-search](doc/images/living_collect_search.png) | ![采集-stop](doc/images/living_collect_stop.png) |
+
+**指标**（闭环 12 ep：空地 checkpoint 热启动 → 客厅数据续训 → search 探索语义 → DAgger 回灌）：
+
+| 阶段 | SR | 终点误差 median |
+|---|---|---|
+| 续训 1 epoch | 25%（3/12） | 1.69m |
+| + search 探索语义 | 25% | 1.69m |
+| **+ DAgger 回灌** | **50%（6/12）** | **1.18m** |
+
+**效果演示**（DAgger 模型闭环成功集，第一视角，末端接近→stop）：
+
+| ep00 ✓ 0.80m | ep02 ✓ 0.36m | ep03 ✓ 0.40m | ep08 ✓ 0.35m |
+|---|---|---|---|
+| ![ep00](doc/eval_gifs/living_00_OK.gif) | ![ep02](doc/eval_gifs/living_02_OK.gif) | ![ep03](doc/eval_gifs/living_03_OK.gif) | ![ep08](doc/eval_gifs/living_08_OK.gif) |
+
+## 快速开始
 
 ```bash
 conda activate t800                                   # 唯一环境（含全部依赖）
@@ -102,43 +130,47 @@ python source/sft/eval_offline.py --samples data/out_50k/samples.jsonl --img_roo
     --ckpt model/vlm/sft/ckpt_step1000.pt --split test --n 500
 # 3. 闭环评测（DAgger 最终 ckpt，机器人真走）
 python source/deploy/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episodes 16
+# 4. 客厅遥控行走（方向键）
+bash source/deploy/living_room_walk.sh
 ```
 
-## 📁 目录结构
+## 目录结构
 
 ```
 ./                      ← 仓库根（即本工程根）
 ├── README.md            # 本文件
 ├── requirements.txt     # 依赖（按 t800 环境实测版本锁定）
 ├── config/              # 预留：独立配置文件（机器人配置在 mujoco/t800.yaml）
-├── mujoco/              # MuJoCo 模型：t800.yaml + 机器人 t800 模型 + nav 导航场景
+├── mujoco/              # MuJoCo 模型：t800.yaml + 机器人 t800 模型 + 场景（nav/warehouse）
 ├── model/               # 模型文件：行走策略 .mnn、Qwen3-VL 基座（符号链接）、VLM ckpt
-├── doc/                 # 唯一教程 tutorial.md + 三篇论文 PDF + 示意图/评测 GIF
+├── doc/                 # 教程 tutorial.md + 论文 PDF + 示意图/评测 GIF
 ├── source/              # 全部代码（见下）
 └── data/                # 生成物：样本集 / DAgger 数据 / 训练记录 / 视频（gitignore，可再生成）
 ```
 
-`source/` 代码一览（行为一致的完整流水线）：
+`source/` 代码一览：
 
 | 文件 | 环节 |
 |---|---|
 | `common/paths.py` `common/config.py` | 基础：路径常量（唯一来源）/ 机器人配置读取 |
-| `data_gen/gen_data.py` `data_gen/vln_env.py` `data_gen/planner.py` `data_gen/preview.py` | 数据生成：数据工厂 / 瞬移渲染 / 占据网格+A* / 抽检可视化 |
-| `sft/train.py` `sft/model.py` `sft/dataset.py` `sft/vlm_policy.py` `sft/eval_offline.py` | 模型与训练：SFT / Qwen3-VL+LoRA+回归头 / 数据加载 / 加载+预测共享模块 / 离线评测 |
-| `deploy/closed_loop.py` `deploy/nav_walker.py` `deploy/walker.py` `deploy/policy.py` `deploy/controller.py` | 闭环：闭环评测 / 物理步进 NavWalker / 物理+策略步进 / MNN 策略 / 路点→速度指令 |
-| `dagger/dagger.py` `dagger/collect.py` `dagger/expert.py` | DAgger：合并+回灌重训 / 在线采集（`--expert` 可切规则基线采集）/ A* 专家打标 |
-| `viz/record_eval_video.py` `viz/record_video.py` `viz/visualize.py` `viz/watch_demo.py` `viz/make_figs.py` | 可视化与演示 |
+| `data_gen/gen_data.py` `data_gen/vln_env.py` `data_gen/planner.py` `data_gen/preview.py` | 空地数据生成：数据工厂 / 瞬移渲染 / 占据网格+A* / 抽检可视化 |
+| `data_gen/gen_data_room.py` | 房间域数据生成：MolmoSpaces 客厅（墙线栅格化 + 真实家具目标） |
+| `sft/train.py` `sft/model.py` `sft/dataset.py` `sft/vlm_policy.py` `sft/eval_offline.py` | 模型与训练：SFT / Qwen3-VL+LoRA+回归头 / 数据加载 / 加载+预测 / 离线评测 |
+| `deploy/closed_loop.py` `deploy/closed_loop_room.py` `deploy/nav_walker.py` `deploy/walker.py` `deploy/policy.py` `deploy/controller.py` | 闭环：空地/房间闭环评测 / 物理步进 NavWalker / 物理+策略步进 / MNN 策略 / 路点→速度指令 |
+| `dagger/dagger.py` `dagger/collect.py` `dagger/collect_room.py` `dagger/expert.py` | DAgger：合并+回灌重训 / 在线采集 / 房间域采集 / A* 专家打标 |
+| `viz/record_eval_video.py` `viz/record_eval_room.py` `viz/record_video.py` `viz/visualize.py` `viz/watch_demo.py` `viz/preview_room.py` | 可视化与演示 |
 
-## 📚 文档
+## 更新日志
 
-- **[doc/tutorial.md](doc/tutorial.md)** —— 唯一教程：环境准备 → 任务定义 → 数据生成 → SFT → 闭环 → DAgger → 领域知识 → 论文调研 → 结果汇总与复现命令，每个环节对应到代码与命令。
-- **[doc/papers/](doc/papers/)** —— 三篇调研论文 PDF（InternNav/DualVLN、LightNav-0、Qwen-RobotNav）。
+按 git tag 记录（历史已重置）：
 
-### 模型与权重位置
+| Tag | 内容 |
+|---|---|
+| **v0.0.0** | 首个版本快照：空地 VLN 全链路（A* 专家 → SFT → DAgger，闭环 SR 87.5%）、T800 行走底座（MNN 策略 + PD）、6 包经典布局 |
 
-| 文件 | 大小 | 来源 |
-|---|---|---|
-| `model/vlm/dagger/model.pt` | 535M | DAgger 最终 ckpt（**本地保留、不入库**，可由 `dagger.py` 重训得到或自行拷贝） |
-| `model/vlm/sft/ckpt_step1000.pt` | 535M | SFT 基线 ckpt（**本地保留、不入库**，可由 `train.py` 重训得到（默认写到 `data/runs/sft/`，再拷贝到此处）或自行拷贝） |
-| `model/t800_260618_165257_30000.mnn` | 4.1M | T800 行走策略（入库，跑机器人必需） |
-| `model/Qwen3-VL-4B-Instruct` | 8.3G | 基座权重（入库的是符号链接 → /home/root123/models；其他机器可用环境变量 `VLN_MODEL_PATH` 指向自己的权重） |
+## 参考
+
+- [doc/tutorial.md](doc/tutorial.md) —— 唯一教程：环境准备 → 任务定义 → 数据生成 → SFT → 闭环 → DAgger → 领域知识 → 论文调研 → 结果汇总与复现命令
+- [doc/papers/](doc/papers/) —— 三篇调研论文 PDF（InternNav/DualVLN、LightNav-0、Qwen-RobotNav）
+- 机器人：[众擎 EngineAI T800 SDK](https://www.engineai.com.cn/)（MuJoCo 模型 + 官方 AMP 训练配方，仅参考口径）
+- 场景数据集：[MolmoSpaces](https://huggingface.co/datasets/allenai/molmospaces)（AI2，MJCF 场景 + 占用图）、[SAGE-10k](https://huggingface.co/datasets/nvidia/SAGE-10k)（NVIDIA，室内场景生成）

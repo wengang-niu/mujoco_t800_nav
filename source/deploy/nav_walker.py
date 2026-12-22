@@ -22,26 +22,27 @@ from common.paths import NAV_XML
 class NavWalker(Walker):
     """nav 场景里的可走路机器人：物理步进 + 物体摆放 + 头部相机。"""
 
-    def __init__(self, width=512, height=384):
+    def __init__(self, width=512, height=384, model_path=NAV_XML, has_objects=True):
         cfg = load_config()
-        nav_cfg = dataclasses.replace(cfg, model_path=NAV_XML)   # 用导航场景替换纯机器人模型
+        nav_cfg = dataclasses.replace(cfg, model_path=model_path)   # 用导航场景替换纯机器人模型（房间版传 vln_house 等）
         super().__init__(nav_cfg)                                # 加载 nav 模型 + MNN 策略
 
         self.W, self.H = width, height
         self.renderer = mujoco.Renderer(self.model, height=height, width=width)
         self.fovy = np.deg2rad(self.model.camera("head").fovy[0])   # head 相机竖直视场角（度→弧度）
 
-        # 候选 geom id + home 位置
+        # 候选 geom id + home 位置（has_objects=False 时场景无 obj 物体——房间真实家具目标模式）
         self.obj_geoms = {}                                      # obj_i -> {shape: geom_id}
         self.geom_home = {}                                      # geom_id -> 原始局部 pos
-        for n in OBJ_NAMES:
-            gmap = {}
-            for shp in SHAPES:
-                g = self.model.geom(f"{n}_{shp}")                # 命名式查 geom（名字错抛 KeyError）
-                gid = g.id
-                gmap[shp] = gid
-                self.geom_home[gid] = g.pos.copy()
-            self.obj_geoms[n] = gmap
+        if has_objects:
+            for n in OBJ_NAMES:
+                gmap = {}
+                for shp in SHAPES:
+                    g = self.model.geom(f"{n}_{shp}")            # 命名式查 geom（名字错抛 KeyError）
+                    gid = g.id
+                    gmap[shp] = gid
+                    self.geom_home[gid] = g.pos.copy()
+                self.obj_geoms[n] = gmap
         self.obj_shape = [None] * 4                               # 每物体当前形状/激活 geom
         self.obj_active_geom = [-1] * 4
         # 射线只测 group 0（地板/墙/物体），排除机器人自身 visual(group2)/collision(group3)

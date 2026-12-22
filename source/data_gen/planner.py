@@ -16,6 +16,7 @@ class GridPlanner:
         self.xlim, self.ylim, self.res, self.inflate = xlim, ylim, res, inflate
         self.nx = int(round((xlim[1] - xlim[0]) / res))  # 160 格（x 向）
         self.ny = int(round((ylim[1] - ylim[0]) / res))  # 120 格（y 向）
+        self.static_grid = None   # 外部场景占用栅格（from_occupancy 设置；None=矩形场地模式）
 
     def to_grid(self, x, y):
         """世界坐标 → 格坐标 (cx, cy)。"""
@@ -29,12 +30,35 @@ class GridPlanner:
         y = self.ylim[0] + (cy + 0.5) * self.res
         return x, y
 
+    @classmethod
+    def from_occupancy(cls, grid, xlim, ylim, res=0.1, inflate=0.5):
+        """从外部场景占用栅格建规划器（房间域）：grid=(ny,nx) uint8（1=blocked）。
+
+        栅格已含墙/家具，build_grid 时直接拷贝 + 叠加动态物体圆。
+        """
+        p = cls(xlim=xlim, ylim=ylim, res=res, inflate=inflate)
+        assert grid.shape == (p.ny, p.nx), f"grid 形状 {grid.shape} != {(p.ny, p.nx)}"
+        p.static_grid = grid
+        return p
+
     def build_grid(self, objects):
         """objects = [(x, y, radius)]，返回 1=blocked 的 (ny, nx) 网格。
 
-        墙内缩 inflate（可通行区 |x|<=8-infl, |y|<=6-infl）+ 物体圆膨胀（半径+inflate）。
-        每集重建一次（160×120 双循环，量级 <1ms）。
+        有 static_grid（房间域）：拷贝静态栅格 + 物体圆膨胀；
+        否则（矩形场地）：墙内缩 inflate + 物体圆膨胀。
         """
+        if self.static_grid is not None:
+            grid = self.static_grid.copy()
+            for (ox, oy, r) in objects:                          # 物体圆（含膨胀）
+                R = r + self.inflate
+                for cy in range(self.ny):
+                    for cx in range(self.nx):
+                        if grid[cy, cx]:
+                            continue
+                        x, y = self.to_world(cx, cy)
+                        if (x - ox) ** 2 + (y - oy) ** 2 <= R ** 2:
+                            grid[cy, cx] = 1
+            return grid
         grid = np.zeros((self.ny, self.nx), dtype=np.uint8)
         infl = self.inflate
         xlo, xhi = self.xlim[0] + infl, self.xlim[1] - infl   # 墙内缩边界

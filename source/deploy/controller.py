@@ -29,7 +29,12 @@ def waypoint_to_command(wp0, mode):
         # 定向搜索：转向模型输出的 wp0 方向（模型被训练成"search 时输出朝目标转的 waypoint"）
         if wp0.get("valid", False):
             target_dir = math.atan2(wp0["y"], wp0["x"])
-            return [0.0, 0.0, _clamp(TURN_GAIN * target_dir, -MAX_YAW, MAX_YAW)]
+            yaw_rate = _clamp(TURN_GAIN * target_dir, -MAX_YAW, MAX_YAW)
+            if wp0["x"] > 0.15:                     # 路点明显指向前方 → 低速探索前进
+                # 数据实证：房间域 search 节点 100% 带前向路点（专家在绕行前进），
+                # 原地转永远到不了；空地 search 集路点侧/后向，仍走原地转分支
+                return [_clamp(FORWARD_GAIN * 0.35, 0.0, 0.2), 0.0, yaw_rate]
+            return [0.0, 0.0, yaw_rate]
         return [0.0, 0.0, SEARCH_YAW]      # 无路点兜底：固定方向转
 
     # move：追第一个路点（0.6m 前瞻）

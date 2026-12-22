@@ -59,26 +59,28 @@ def quat_to_rot(q):
 class NavEnv:
     """nav 场景的读写封装。机器人 + 4 物体（4 形状候选 geom，运行时隐藏 3 个）。"""
 
-    def __init__(self, width: int = 512, height: int = 384):
+    def __init__(self, width: int = 512, height: int = 384, scene_path: pathlib.Path = SCENE_PATH,
+                 has_objects: bool = True):
         # 512×384：32 的倍数，匹配 Qwen3-VL 的 patch16×merge2=32px 网格，避免处理器缩放
         self.W, self.H = width, height                                       # 出图分辨率（像素）
-        self.model = mujoco.MjModel.from_xml_path(str(SCENE_PATH))           # 编译场景 XML → 静态模型
+        self.model = mujoco.MjModel.from_xml_path(str(scene_path))           # 编译场景 XML → 静态模型（绝对路径）
         self.data = mujoco.MjData(self.model)                                # 基于模型建运行时状态
         self.renderer = mujoco.Renderer(self.model, height=height, width=width)   # 离屏渲染器
         # head 相机竖直视场角：cam_fovy 单位是「度」，转弧度后投影里的 tan() 才能直接用
         self.fovy = np.deg2rad(self.model.camera("head").fovy[0])
 
-        # 候选 geom id、home 位置（供显示/隐藏）
+        # 候选 geom id、home 位置（供显示/隐藏）；has_objects=False 时场景无 obj 物体（家具目标模式）
         self.obj_geoms = {}     # obj_i -> {shape: geom_id}
         self.geom_home = {}     # geom_id -> 原始局部 pos（3,）
-        for n in OBJ_NAMES:
-            gmap = {}
-            for shp in SHAPES:
-                g = self.model.geom(f"{n}_{shp}")   # 命名式查 geom（名字错抛 KeyError）
-                gid = g.id
-                gmap[shp] = gid
-                self.geom_home[gid] = g.pos.copy()
-            self.obj_geoms[n] = gmap
+        if has_objects:
+            for n in OBJ_NAMES:
+                gmap = {}
+                for shp in SHAPES:
+                    g = self.model.geom(f"{n}_{shp}")   # 命名式查 geom（名字错抛 KeyError）
+                    gid = g.id
+                    gmap[shp] = gid
+                    self.geom_home[gid] = g.pos.copy()
+                self.obj_geoms[n] = gmap
 
         # 每物体当前形状/激活 geom
         self.obj_shape = [None] * 4
@@ -197,10 +199,31 @@ class NavEnv:
         hit = int(geomid[0, 0])
         if hit != self.obj_active_geom[i]:
             return False
-
         # 投影尺寸（物体半径沿相机右轴方向 → 像素 u 方向偏移），用于报告与判据
         lateral = R[:, 0]  # 相机右轴（世界系）
         side = tcenter + lateral * SHAPE_RADIUS[self.obj_shape[i]]
         uv2 = self.project(side)
         px_r = abs(uv2[0] - u) if uv2 is not None else 0.0
         return px_r >= min_px_radius
+
+    def point_visible(self, p_world):
+        """点目标可见性（家具目标模式）：视野内 + 无遮挡（射线能到达点附近 0.3m 内）。
+
+        场景无 obj 物体时使用；射线仍只测 group 0（家具视觉），墙在 group 3 不参与——
+        单房间内影响小（记录：跨房间目标会误判可见）。
+        """
+        uv = self.project(p_world)
+        if uv is None:
+            return False
+        u, v = uv
+        if not (0 <= u < self.W and 0 <= v < self.H):
+            return False
+        xpos, _ = self._cam_frame()
+        target = np.asarray(p_world, dtype=np.float64)
+        vec = target - xpos
+        dist = float(np.linalg.norm(vec))
+        vec = (vec / dist).reshape(3, 1)
+        geomid = np.zeros((1, 1), dtype=np.int32)
+        hit_dist = mujoco.mj_ray(self.model, self.data, xpos.reshape(3, 1), vec,
+                                 self._geomgroup, True, -1, geomid)
+        return hit_dist < 0 or hit_dist >= dist - 0.3   # 没被近处遮挡（或直到目标点附近）

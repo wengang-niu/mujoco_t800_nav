@@ -21,3 +21,7 @@ Thumbs.db
 data/
 # 模型权重（SFT/DAgger ckpt 各 535M，本地保留、不入库）
 model/vlm/
+
+# 转换生成的场景资产（sage_to_mjcf 可再生成）
+mujoco/nav/sage_v1/
+mujoco/nav/sage_walk/

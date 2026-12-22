@@ -7,7 +7,20 @@
 ![闭环SR](https://img.shields.io/badge/%E9%97%AD%E7%8E%AF_SR-87.5%25-brightgreen)
 ![Qwen3-VL](https://img.shields.io/badge/Qwen3--VL--4B-LoRA-purple)
 
-## 简介
+## 目录
+
+1. [简介](#1-简介)
+2. [方案](#2-方案)
+3. [测试机器人：众擎 T800](#3-测试机器人众擎-t800)
+4. 场景测试
+   - [4.1 仓库](#41-仓库)
+   - [4.2 家庭](#42-家庭)
+5. [快速开始](#5-快速开始)
+6. [目录结构](#6-目录结构)
+7. [更新日志](#7-更新日志)
+8. [参考](#8-参考)
+
+## 1. 简介
 
 一个**可运行、可评测、可复现**的视觉语言导航（VLN）项目：众擎 **T800 人形机器人**在 MuJoCo 仿真里，
 根据一句中文指令（如「请走到蓝色的圆柱旁边」）找到指定物体并走到它旁边，空地域闭环成功率 **87.5%**
@@ -18,7 +31,7 @@
 - **执行**：路点 → 纯几何控制器 → T800 22 关节行走策略（强化学习训练）在仿真里真走
 - **场景**：空地（16×12m 合成物体）与真实家具家庭客厅（MolmoSpaces），见 [场景测试](#场景测试)
 
-## 方案
+## 2. 方案
 
 ![VLN 推理链路](doc/images/ours_pipeline.png)
 
@@ -36,7 +49,7 @@
 - **监督**：goal MSE + 路点加权 MSE（近重远轻）+ mode CE；路点按各自 lookahead 归一化到 [-1,1]；
 - **观测**：头部相机 512×384（32 的倍数，匹配 Qwen3-VL 网格），3 帧历史、帧间距 0.3m。
 
-## 测试机器人：众擎 T800
+## 3. 测试机器人：众擎 T800
 
 | ![T800 展示视角](doc/images/t800_showcase.png) | ![机器人第一视角（模型观测来源）](doc/images/robot_eye_view.png) |
 |---|---|
@@ -56,9 +69,9 @@
 （`model/t800_260618_165257_30000.mnn`，3 万步）——**运动控制不在本项目训练**，只作为行走底座接入。
 行走实测约束（控制器标定输入）：速度指令死区（<0.05m/s 不起步）、**停车滑行 0.08m**、**偏航指令偏移 6°**。
 
-## 场景测试
+## 4. 场景测试
 
-### 仓库
+### 4.1 仓库
 
 **场景介绍**：自建 16×12m 矩形场地（`mujoco/nav/nav.xml`，MuJoCo 原生几何：4 面墙 + checker 地板），
 4 个物体（正方体/圆柱/圆球/三角锥）按形状×颜色随机双射摆放——VLN 算法的首个测试场景。
@@ -88,7 +101,7 @@
 |---|---|---|---|
 | ![ep00](doc/eval_gifs/ep00_OK_0.54m.gif) | ![ep02](doc/eval_gifs/ep02_OK_0.53m.gif) | ![ep08](doc/eval_gifs/ep08_OK_0.62m.gif) | ![ep11](doc/eval_gifs/ep11_OK_0.41m.gif) |
 
-### 家庭
+### 4.2 家庭
 
 **场景介绍**：[MolmoSpaces](https://huggingface.co/datasets/allenai/molmospaces) procthor-10k
 `train_6395` 大宅的**最大客厅**（10.4×8.3m，真实 iTHOR 家具：沙发/电视柜/餐桌；4 个开口物理封口，
@@ -119,7 +132,7 @@
 |---|---|---|---|
 | ![ep00](doc/eval_gifs/living_00_OK.gif) | ![ep02](doc/eval_gifs/living_02_OK.gif) | ![ep03](doc/eval_gifs/living_03_OK.gif) | ![ep08](doc/eval_gifs/living_08_OK.gif) |
 
-## 快速开始
+## 5. 快速开始
 
 ```bash
 conda activate t800                                   # 唯一环境（含全部依赖）
@@ -134,7 +147,7 @@ python source/deploy/closed_loop.py --ckpt model/vlm/dagger/model.pt --n_episode
 bash source/deploy/living_room_walk.sh
 ```
 
-## 目录结构
+## 6. 目录结构
 
 ```
 ./                      ← 仓库根（即本工程根）
@@ -160,7 +173,7 @@ bash source/deploy/living_room_walk.sh
 | `dagger/dagger.py` `dagger/collect.py` `dagger/collect_room.py` `dagger/expert.py` | DAgger：合并+回灌重训 / 在线采集 / 房间域采集 / A* 专家打标 |
 | `viz/record_eval_video.py` `viz/record_eval_room.py` `viz/record_video.py` `viz/visualize.py` `viz/watch_demo.py` `viz/preview_room.py` | 可视化与演示 |
 
-## 更新日志
+## 7. 更新日志
 
 按 git tag 记录（历史已重置）：
 
@@ -168,7 +181,7 @@ bash source/deploy/living_room_walk.sh
 |---|---|
 | **v0.0.0** | 首个版本快照：空地 VLN 全链路（A* 专家 → SFT → DAgger，闭环 SR 87.5%）、T800 行走底座（MNN 策略 + PD）、6 包经典布局 |
 
-## 参考
+## 8. 参考
 
 - [doc/tutorial.md](doc/tutorial.md) —— 唯一教程：环境准备 → 任务定义 → 数据生成 → SFT → 闭环 → DAgger → 领域知识 → 论文调研 → 结果汇总与复现命令
 - [doc/papers/](doc/papers/) —— 三篇调研论文 PDF（InternNav/DualVLN、LightNav-0、Qwen-RobotNav）

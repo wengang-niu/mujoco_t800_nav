@@ -79,7 +79,7 @@ def collect_episode(walker, predict_fn, planner, grid, out_dir, ep_id, ti, start
         walker.walk_distance(0.3)
         frames.append(walker.render())
 
-    prefix = "ex" if expert_mode else tag
+    prefix = f"{tag}ex" if expert_mode else tag   # 专家帧也带轮次 tag：多轮 DAgger 各自唯一，防同名帧在 merge 时被跳过（标签-图像错配 bug）
     samples = []
     last_pos = np.array(walker.robot_pose()[:2])
     last_yaw = walker.robot_pose()[2]
@@ -156,6 +156,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", type=pathlib.Path, default=None, help="VLM 策略 ckpt（--expert 模式不需要）")
     ap.add_argument("--expert", action="store_true", help="规则基线采集：A* 专家直接控制真走")
+    ap.add_argument("--weights", nargs=3, type=float, default=None,
+                    help="目标采样权重 [沙发 电视柜 餐桌]（默认均匀；温和偏置用 1.5 1.5 1）")
     ap.add_argument("--out_dir", type=pathlib.Path, default=DATA_DIR / "dagger_room")
     ap.add_argument("--n_episodes", type=int, default=20)
     ap.add_argument("--seed", type=int, default=0)
@@ -180,9 +182,10 @@ def main():
     samples_path = args.out_dir / "samples.jsonl"
 
     total = 0
+    weights = args.weights   # 目标采样权重（None=均匀；温和偏置 1.5 1.5 1）
     with open(samples_path, "w", encoding="utf-8") as f:
         for ep in range(args.n_episodes):
-            cfg = sample_episode(rng, planner, grid)
+            cfg = sample_episode(rng, planner, grid, target_weights=weights)
             while cfg is None:
                 cfg = sample_episode(rng, planner, grid)
             ti, start = cfg

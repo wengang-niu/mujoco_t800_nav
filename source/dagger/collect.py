@@ -53,7 +53,7 @@ def collect_episode(walker, predict_fn, planner, cfg, out_dir, ep_id, expert_mod
     objects_xy = cfg["objects"]                          # 专家打标只需要 (x,y)
     shapes = cfg["shapes"]
     ti = cfg["target_idx"]
-    prefix = "ex" if expert_mode else tag                # 样本/帧名前缀
+    prefix = f"{tag}ex" if expert_mode else tag                # 专家帧带轮次 tag：多轮 DAgger 防同名帧被 merge 跳过
     samples = []
     last_pos = np.array(walker.robot_pose()[:2])
     last_yaw = walker.robot_pose()[2]

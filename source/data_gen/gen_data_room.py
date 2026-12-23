@@ -132,9 +132,15 @@ def reachable_goal(planner, grid, start_xy, tx, ty, max_d=1.5):
     return None
 
 
-def sample_episode(rng, planner, grid, min_start_dist=2.5, max_attempts=400):
-    """采样：随机目标家具 → 客厅自由格起点（距目标 ≥min_start_dist）→ A* 可达。"""
-    ti = int(rng.integers(0, len(TARGETS)))
+def sample_episode(rng, planner, grid, min_start_dist=2.5, max_attempts=400, target_weights=None):
+    """采样：随机目标家具 → 客厅自由格起点（距目标 ≥min_start_dist）→ A* 可达。
+
+    target_weights：目标采样权重（None=均匀；DAgger 定向采集用，如贴墙目标加权重）。"""
+    if target_weights is None:
+        ti = int(rng.integers(0, len(TARGETS)))
+    else:
+        w = np.asarray(target_weights, dtype=np.float64)
+        ti = int(rng.choice(len(TARGETS), p=w / w.sum()))
     _, _, tx, ty, _ = TARGETS[ti]
     free_cells = np.argwhere(grid == 0)
     for _ in range(max_attempts):

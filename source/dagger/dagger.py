@@ -33,8 +33,11 @@ def merge(base_dir, dagger_dir):
     if dagger_frames.exists():
         for f in dagger_frames.glob("*.png"):
             dst = base_frames / f.name
-            if not dst.exists():
-                shutil.copy2(f, dst)
+            if dst.exists():
+                if dst.stat().st_size != f.stat().st_size:
+                    print(f"警告：帧 {f.name} 已存在且大小不同（跨轮同名，疑似旧 bug 残留），保留旧帧")
+                continue
+            shutil.copy2(f, dst)
 
     # 累计：优先用上一轮合并结果
     merged_path = base_dir / "samples_dagger.jsonl"
